@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
   <title>Pearl Beat Stage — 珍珠星光舞會 (多人 YouTube 跳舞機)</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -58,17 +59,31 @@
       z-index: 1;
     }
 
-    /* Hidden/Subtle YouTube Audio Player Host */
+    /* Direct Visible YouTube Embed Player */
     #yt-player-wrapper {
       position: fixed;
-      width: 1px;
-      height: 1px;
-      opacity: 0.01;
-      pointer-events: none;
+      right: 12px;
+      bottom: 118px;
+      width: 224px;
+      height: 126px;
+      border-radius: 14px;
       overflow: hidden;
-      left: -10px;
-      top: -10px;
-      z-index: 0;
+      border: 2px solid rgba(255, 224, 102, 0.85);
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.72);
+      background: #0a051a;
+      z-index: 30;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+    #yt-player-wrapper iframe {
+      width: 100%;
+      height: 100%;
+      border: 0;
+      display: block;
+    }
+    #yt-player-wrapper.hidden-yt {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(20px);
     }
 
     .pearl-card {
@@ -94,7 +109,7 @@
       border: 2px solid rgba(255, 255, 255, 0.78);
       box-shadow: 0 6px 20px rgba(255, 111, 181, 0.45), inset 0 2px 4px rgba(255, 255, 255, 0.6);
       cursor: pointer;
-      transition: transform 0.14s ease, box-shadow 0.2s ease, background-position 0.3s ease;
+      transition: transform 0.14s ease, box-shadow 0.2s ease, background-position 0.3s ease, opacity 0.2s ease;
     }
 
     .btn-pearl:hover {
@@ -104,6 +119,12 @@
 
     .btn-pearl:active {
       transform: scale(0.96);
+    }
+
+    .btn-pearl.is-locked {
+      opacity: 0.5;
+      filter: grayscale(0.4);
+      cursor: not-allowed;
     }
 
     .btn-secondary {
@@ -162,7 +183,6 @@
       pointer-events: auto;
     }
 
-    /* Integrated Bottom Thumb Pad (aligned directly beneath the 4 lanes) */
     #thumb-pad-wrapper {
       width: 100%;
       display: flex;
@@ -294,22 +314,34 @@
 </head>
 <body>
   <div id="app-shell">
-    <!-- Hidden YouTube IFrame Player Container -->
-    <div id="yt-player-wrapper"><div id="yt-player"></div></div>
+    <!-- Direct YouTube Embed Player Container (Fixed Error 153 with referrerpolicy) -->
+    <div id="yt-player-wrapper" class="hidden-yt">
+      <iframe
+        id="yt-iframe"
+        src="about:blank"
+        title="YouTube Music Player"
+        referrerpolicy="strict-origin-when-cross-origin"
+        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
+        allowfullscreen
+      ></iframe>
+    </div>
 
     <div id="toast-container" aria-live="polite"></div>
 
     <!-- Fullscreen Neon Audio-Visualizer & 4-Lane Rhythm Canvas -->
     <canvas id="stage-canvas"></canvas>
 
+    <!-- Global BGM Toggle (Lobby & Song Select) -->
+    <button id="btn-global-bgm" class="btn-secondary fixed top-3 right-3 z-40 !py-1.5 !px-3 text-xs shadow-lg" title="開啟或關閉首頁星光背景音樂">
+      🔇 首頁音樂：關
+    </button>
+
     <!-- ======================================================================
          IN-GAME HUD LAYER
          ====================================================================== -->
     <div id="hud-layer" class="hidden-screen">
-      <!-- Top Row: Score, Team Fever Bar & Live Multi-Device Ranking Strip -->
       <div class="w-full max-w-4xl mx-auto flex flex-col gap-1.5">
         <div class="flex items-center justify-between gap-2">
-          <!-- Left: Score & Accuracy -->
           <div class="pearl-card px-3.5 py-1.5 flex items-center gap-2.5 hud-interactive" style="border-radius: 16px;">
             <div>
               <div class="text-[10px] text-pink-200 font-bold truncate max-w-[130px] sm:max-w-[200px]" id="hud-song-label">歌曲載入中</div>
@@ -322,15 +354,14 @@
             </div>
           </div>
 
-          <!-- Right: Pause / Restart -->
           <div class="flex items-center gap-1.5 hud-interactive">
             <span class="hidden sm:inline-flex px-2.5 py-1 rounded-full bg-white/15 border border-white/25 text-[11px] font-bold text-pink-200" id="hud-room-badge">PEARL1</span>
+            <button id="btn-hud-audio-toggle" class="btn-secondary !px-2.5 !py-1.5 text-xs" title="切換 YouTube / 內建音效">📺 YT</button>
             <button id="btn-hud-pause" class="btn-secondary !px-3 !py-1.5 text-xs">⏸ 暫停</button>
             <button id="btn-hud-restart" class="btn-secondary !px-3 !py-1.5 text-xs">↻ 重開</button>
           </div>
         </div>
 
-        <!-- Team Co-op Fever Bar + Song Progress -->
         <div class="pearl-card px-3 py-1.5 w-full" style="border-radius: 14px;">
           <div class="flex justify-between items-center text-[10px] font-bold mb-0.5">
             <span class="text-yellow-200" id="hud-team-fever-label">★ 全員共同 FEVER 能量：0%</span>
@@ -344,13 +375,9 @@
           </div>
         </div>
 
-        <!-- Live Multiplayer Ranking Strip -->
-        <div id="hud-live-ranking" class="flex items-center gap-1.5 overflow-x-auto custom-scroll py-0.5">
-          <!-- Populated dynamically -->
-        </div>
+        <div id="hud-live-ranking" class="flex items-center gap-1.5 overflow-x-auto custom-scroll py-0.5"></div>
       </div>
 
-      <!-- Bottom Integrated 4-Lane Thumb Pad -->
       <div id="thumb-pad-wrapper">
         <div id="touch-controls">
           <button class="dir-btn" data-lane="0" style="border-color: rgba(255,111,181,0.85);">
@@ -370,7 +397,7 @@
     </div>
 
     <!-- ======================================================================
-         SCREEN 1: LOBBY (跨裝置連線開房 / 進房)
+         SCREEN 1: LOBBY
          ====================================================================== -->
     <div id="screen-lobby" class="ui-overlay">
       <div class="pearl-card w-full max-w-3xl p-5 sm:p-6 max-h-[94dvh] overflow-y-auto custom-scroll">
@@ -387,7 +414,6 @@
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <!-- Left: Player & Room -->
           <div class="space-y-3 bg-black/25 p-4 rounded-2xl border border-white/15">
             <h2 class="text-sm font-black text-cyan-200">1. 你的玩家資料與房號</h2>
 
@@ -423,7 +449,6 @@
             </div>
           </div>
 
-          <!-- Right: Live Connected Room Roster -->
           <div class="space-y-2.5 bg-black/25 p-4 rounded-2xl border border-white/15 flex flex-col justify-between">
             <div>
               <div class="flex items-center justify-between mb-2">
@@ -434,7 +459,7 @@
             </div>
 
             <div class="text-[11px] text-purple-200/85 bg-white/10 rounded-xl p-2.5 leading-relaxed">
-              💡 <b>跨手機玩法：</b>各自打開此網頁輸入相同 6 碼房號按「加入房間」，房主選歌後按下「登台開跳」，所有裝置就會同步倒數開始！
+              💡 <b>跨手機玩法：</b>各自打開此網頁輸入相同 6 碼房號按「加入房間」，確認「<b>我準備好了</b>」後就能前往選歌開跳！
             </div>
           </div>
         </div>
@@ -460,19 +485,17 @@
             <h2 class="text-xl sm:text-2xl font-black text-white">🎵 選擇歌曲與難度</h2>
             <div class="text-xs text-cyan-200 font-bold" id="song-select-room-info">房間：PEARL1</div>
           </div>
-          <button id="btn-back-lobby" class="btn-secondary text-xs">← 返回大廳</button>
+          <div class="flex items-center gap-2">
+            <button id="btn-test-sound" class="btn-secondary text-xs !border-yellow-300/70 text-yellow-200">🔊 測試聲音</button>
+            <button id="btn-back-lobby" class="btn-secondary text-xs">← 返回大廳</button>
+          </div>
         </div>
 
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-          <!-- Built-in YouTube Playlist + Custom URL Loader -->
           <div class="lg:col-span-7 space-y-2.5">
-            <!-- Category Filter Pills -->
             <div class="flex flex-wrap gap-1.5" id="song-category-tabs"></div>
-
-            <!-- Song List -->
             <div id="song-list-container" class="space-y-1.5 max-h-[245px] overflow-y-auto custom-scroll pr-1"></div>
 
-            <!-- Custom YouTube URL Input & Tap BPM -->
             <div class="p-3 rounded-2xl bg-black/30 border border-dashed border-cyan-300/60 space-y-2">
               <div class="flex items-center justify-between gap-2">
                 <span class="text-xs font-black text-cyan-200">▶ 貼上任意 YouTube 網址自訂歌曲（免 API Key）</span>
@@ -482,7 +505,6 @@
                 <input id="input-yt-url" type="text" class="pearl-input !py-1.5 text-xs" placeholder="貼上 https://www.youtube.com/watch?v=... 或 youtu.be/..." />
                 <button id="btn-load-yt-url" class="btn-pearl !py-1.5 !px-3.5 text-xs whitespace-nowrap">載入</button>
               </div>
-              <!-- BPM & Offset Tuning -->
               <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1.5 border-t border-white/15 items-center">
                 <div>
                   <label class="flex justify-between text-[10px] font-bold text-yellow-200">
@@ -501,7 +523,6 @@
             </div>
           </div>
 
-          <!-- Difficulty & Start -->
           <div class="lg:col-span-5 flex flex-col justify-between bg-black/25 p-4 rounded-2xl border border-white/15 space-y-3">
             <div class="space-y-2">
               <div class="text-xs font-bold text-yellow-200">選擇難度</div>
@@ -509,9 +530,9 @@
             </div>
 
             <div class="p-3 rounded-xl bg-white/10 text-[11px] space-y-1 text-purple-100">
-              <div class="font-bold text-yellow-200">🔥 競爭 ＋ 合作雙重玩法</div>
-              <div>• 個人排行：依分數與準確率即時更新第 1 名</div>
-              <div>• 全員共同 Fever：所有成員的 Combo 一起灌滿星光能量條，滿條全體啟動 <b>1.5x 分數爆發！</b></div>
+              <div class="font-bold text-yellow-200">📺 YouTube 錯誤 153 已修復</div>
+              <div>• 已補上 <code>referrerpolicy="strict-origin-when-cross-origin"</code> 與 <code>origin</code> 參數。</div>
+              <div>• 請用 <b>GitHub Pages 正式網址</b> 開啟測試；若部分瀏覽器擋自動播放，點右下角 <b>▶ 播放鈕</b> 即可。</div>
             </div>
 
             <button id="btn-start-stage" class="btn-pearl w-full text-lg py-3.5">
@@ -567,7 +588,6 @@
           </div>
         </div>
 
-        <!-- Judgement Counts -->
         <div class="grid grid-cols-4 gap-2 mb-4 text-center text-xs font-bold">
           <div class="bg-yellow-400/15 border border-yellow-300/40 rounded-xl py-1.5">
             <div class="text-yellow-300">PERFECT</div>
@@ -587,12 +607,10 @@
           </div>
         </div>
 
-        <!-- Team Goal Banner -->
         <div class="bg-gradient-to-r from-pink-500/20 via-purple-500/20 to-cyan-500/20 border border-yellow-300/40 rounded-xl px-4 py-2 mb-4 text-center text-xs font-bold text-yellow-100" id="res-team-summary">
           全員共同 Fever 達成率：100% ★
         </div>
 
-        <!-- Room Leaderboard -->
         <div class="bg-black/25 rounded-2xl p-3.5 border border-white/15 mb-4">
           <div class="flex items-center justify-between mb-2">
             <h3 class="text-sm font-black text-yellow-200">🏆 房內即時排行榜（<span id="res-room-id">PEARL1</span>）</h3>
@@ -610,14 +628,11 @@
     </div>
   </div>
 
-  <!-- YouTube IFrame API Loader -->
-  <script src="https://www.youtube.com/iframe_api"></script>
-
   <!-- Firebase Cloud Sync (Multi-device Real-time Rooms) -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
     import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import { getFirestore, doc, setDoc, onSnapshot, collection, deleteDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+    import { getFirestore, doc, setDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     window.__FIREBASE_BRIDGE__ = null;
 
@@ -674,9 +689,7 @@
           }
         };
 
-        if (window.__PEARL_APP__) {
-          window.__PEARL_APP__.onCloudReady();
-        }
+        if (window.__PEARL_APP__) window.__PEARL_APP__.onCloudReady();
       } catch (err) {
         console.warn('Cloud sync unavailable, running in local room mode:', err);
       }
@@ -688,9 +701,6 @@
   <script>
     'use strict';
 
-    /* ========================================================================
-       1. CONSTANTS, AVATARS, DIFFICULTIES & CURATED YOUTUBE SONG LIBRARY
-       ======================================================================== */
     const GAME_STATES = Object.freeze({
       LOBBY: 'LOBBY',
       SONG_SELECT: 'SONG_SELECT',
@@ -736,7 +746,6 @@
       }
     });
 
-    // Curated YouTube Playlist: 華語流行、動漫歌曲、親子輕快歌 + 內建合成備援
     const BUILTIN_SONGS = [
       {
         id: 'yt_mandopop_1',
@@ -782,27 +791,21 @@
         id: 'synth_pearl_pop',
         category: '內建合成',
         title: 'Coral Pop (免網路內建舞曲)',
-        subtitle: 'Web Audio 即時合成 • 100% 保證有聲',
+        subtitle: 'Web Audio 即時合成 • 離線備援',
         bpm: 112, durationSec: 90, offsetMs: 0,
         type: 'synth'
       }
     ];
 
-    /* ========================================================================
-       2. UTILS
-       ======================================================================== */
     function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
-
     function formatTimeSec(sec) {
       const s = Math.max(0, Math.floor(sec || 0));
       return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
     }
-
     function generateRoomCode() {
       const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
       return Array.from({ length: 6 }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
     }
-
     function extractYouTubeId(url) {
       if (!url) return null;
       const str = url.trim();
@@ -810,13 +813,11 @@
       const match = str.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
       return match ? match[1] : null;
     }
-
     function computeAccuracyPercent(counts) {
       const total = (counts.PERFECT || 0) + (counts.GREAT || 0) + (counts.COOL || 0) + (counts.MISS || 0);
       if (total <= 0) return 0;
       return ((counts.PERFECT * 1.0 + counts.GREAT * 0.75 + counts.COOL * 0.45) / total) * 100;
     }
-
     function computeGrade(acc, total) {
       if (total <= 0) return 'C';
       if (acc >= 95) return 'S';
@@ -825,7 +826,6 @@
       if (acc >= 55) return 'C';
       return 'D';
     }
-
     function showToast(msg, ms = 2600) {
       const c = document.getElementById('toast-container');
       if (!c) return;
@@ -841,38 +841,13 @@
     }
 
     /* ========================================================================
-       3. YOUTUBE IFRAME CONTROLLER + WEB AUDIO SFX & SYNTH FALLBACK
+       3. DIRECT YOUTUBE EMBED + WEB AUDIO SFX ENGINE (Error 153 Fixed)
        ======================================================================== */
-    let ytApiReady = false;
-    let ytPlayerInstance = null;
-
-    window.onYouTubeIframeAPIReady = function () {
-      ytApiReady = true;
-      ytPlayerInstance = new YT.Player('yt-player', {
-        height: '1',
-        width: '1',
-        videoId: BUILTIN_SONGS[0].youtubeId,
-        playerVars: {
-          playsinline: 1,
-          controls: 0,
-          rel: 0,
-          modestbranding: 1
-        },
-        events: {
-          onError: (e) => {
-            console.warn('YouTube embed error code:', e.data);
-            showToast('此 YouTube 影片不允許內嵌播放，已自動切換為內建節拍音效播放，建議改選其他歌曲或貼上歌詞版網址！', 3800);
-            if (window.__PEARL_APP__) window.__PEARL_APP__.fallbackToSynthAudio();
-          }
-        }
-      });
-    };
-
     class HybridAudioEngine {
       constructor() {
         this.ctx = null;
         this.masterGain = null;
-        this.mode = 'synth'; // 'youtube' | 'synth'
+        this.mode = 'youtube';
         this.isPlaying = false;
         this.isPaused = false;
         this.startCtxTime = 0;
@@ -880,6 +855,10 @@
         this.bpm = 120;
         this.timerId = null;
         this.stepIdx = 0;
+        // Lobby / Menu BGM
+        this.bgmPlaying = false;
+        this.bgmTimerId = null;
+        this.bgmStep = 0;
       }
 
       ensureContext() {
@@ -887,14 +866,114 @@
           const AC = window.AudioContext || window.webkitAudioContext;
           this.ctx = new AC();
           this.masterGain = this.ctx.createGain();
-          this.masterGain.gain.value = 0.72;
+          this.masterGain.gain.value = 0.85;
           this.masterGain.connect(this.ctx.destination);
         }
-        if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+        if (this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+        try {
+          const buf = this.ctx.createBuffer(1, 1, 22050);
+          const src = this.ctx.createBufferSource();
+          src.buffer = buf;
+          src.connect(this.ctx.destination);
+          src.start(0);
+        } catch (_) {}
         return this.ctx;
       }
 
+      playTestChime() {
+        const ctx = this.ensureContext();
+        const now = ctx.currentTime;
+        [523.25, 659.25, 783.99, 1046.5].forEach((freq, idx) => {
+          this._synthTone(freq, now + idx * 0.08, 0.25, 0.22);
+        });
+      }
+
+      startLobbyBgm() {
+        if (this.bgmPlaying || this.isPlaying) return;
+        this.ensureContext();
+        this.bgmPlaying = true;
+        this.bgmStep = 0;
+        this._updateBgmBtn();
+        this.bgmTimerId = setInterval(() => this._tickLobbyBgm(), 240);
+        this._tickLobbyBgm();
+      }
+
+      stopLobbyBgm() {
+        this.bgmPlaying = false;
+        if (this.bgmTimerId) {
+          clearInterval(this.bgmTimerId);
+          this.bgmTimerId = null;
+        }
+        this._updateBgmBtn();
+      }
+
+      previewSong(song) {
+        this.stopLobbyBgm();
+        this.stop();
+        if (!song) return;
+        this.ensureContext();
+        this.bpm = song.bpm || 120;
+        this.isPlaying = true;
+        this.isPaused = false;
+        this.pausedAtSec = 0;
+        this.startCtxTime = this.ctx.currentTime;
+
+        if (song.type === 'youtube' && song.youtubeId) {
+          this.mode = 'youtube';
+          const ytWrap = document.getElementById('yt-player-wrapper');
+          const iframe = document.getElementById('yt-iframe');
+          if (ytWrap) ytWrap.classList.remove('hidden-yt');
+          if (iframe) {
+            const originParam = (window.location.origin && window.location.origin.startsWith('http'))
+              ? `&origin=${encodeURIComponent(window.location.origin)}`
+              : '';
+            iframe.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+            iframe.src = `https://www.youtube.com/embed/${song.youtubeId}?autoplay=1&rel=0&playsinline=1&controls=1&modestbranding=1${originParam}`;
+          }
+          this.updateAudioToggleIcon();
+        } else {
+          this.switchToSynth();
+        }
+      }
+
+      toggleLobbyBgm() {
+        if (this.bgmPlaying) this.stopLobbyBgm();
+        else this.startLobbyBgm();
+      }
+
+      _updateBgmBtn() {
+        const btn = document.getElementById('btn-global-bgm');
+        if (!btn) return;
+        if (this.bgmPlaying) {
+          btn.textContent = '🎵 首頁音樂：開';
+          btn.style.borderColor = '#ffe066';
+          btn.style.color = '#ffe066';
+        } else {
+          btn.textContent = '🔇 首頁音樂：關';
+          btn.style.borderColor = 'rgba(255,255,255,0.38)';
+          btn.style.color = '#fff9fc';
+        }
+      }
+
+      _tickLobbyBgm() {
+        if (!this.bgmPlaying || !this.ctx || this.isPlaying) return;
+        const now = this.ctx.currentTime;
+        // Dreamy pearl chord progression (C - Am - F - G)
+        const arp = [60, 64, 67, 72, 57, 60, 64, 69, 53, 57, 60, 65, 55, 59, 62, 67];
+        const midi = arp[this.bgmStep % arp.length];
+        const freq = 440 * Math.pow(2, (midi - 69) / 12);
+        this._synthTone(freq, now, 0.42, 0.08);
+        if (this.bgmStep % 4 === 0) {
+          const bassMidi = arp[this.bgmStep % arp.length] - 12;
+          this._synthTone(440 * Math.pow(2, (bassMidi - 69) / 12), now, 0.85, 0.09);
+        }
+        this.bgmStep++;
+      }
+
       startSong(song) {
+        this.stopLobbyBgm();
         this.stop();
         const ctx = this.ensureContext();
         this.bpm = song.bpm || 120;
@@ -903,30 +982,47 @@
         this.pausedAtSec = 0;
         this.startCtxTime = ctx.currentTime;
 
-        if (song.type === 'youtube' && song.youtubeId && ytApiReady && ytPlayerInstance && typeof ytPlayerInstance.loadVideoById === 'function') {
+        if (song.type === 'youtube' && song.youtubeId) {
           this.mode = 'youtube';
-          try {
-            ytPlayerInstance.loadVideoById({ videoId: song.youtubeId, startSeconds: 0 });
-            ytPlayerInstance.playVideo();
-          } catch (e) {
-            this.switchToSynth();
+          const ytWrap = document.getElementById('yt-player-wrapper');
+          const iframe = document.getElementById('yt-iframe');
+          if (ytWrap) ytWrap.classList.remove('hidden-yt');
+          if (iframe) {
+            const originParam = (window.location.origin && window.location.origin.startsWith('http'))
+              ? `&origin=${encodeURIComponent(window.location.origin)}`
+              : '';
+            iframe.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+            iframe.src = `https://www.youtube.com/embed/${song.youtubeId}?autoplay=1&rel=0&playsinline=1&controls=1&modestbranding=1${originParam}`;
           }
+          this.updateAudioToggleIcon();
         } else {
           this.switchToSynth();
         }
       }
 
       switchToSynth() {
+        const ytWrap = document.getElementById('yt-player-wrapper');
+        const iframe = document.getElementById('yt-iframe');
+        if (ytWrap) ytWrap.classList.add('hidden-yt');
+        if (iframe) iframe.src = 'about:blank';
+
         this.mode = 'synth';
         this.stepIdx = 0;
         if (this.timerId) clearInterval(this.timerId);
         this.timerId = setInterval(() => this._tickSynth(), 25);
+        this._tickSynth();
+        this.updateAudioToggleIcon();
+      }
+
+      updateAudioToggleIcon() {
+        const btn = document.getElementById('btn-hud-audio-toggle');
+        if (btn) btn.textContent = this.mode === 'youtube' ? '📺 YT' : '🔊 內建';
       }
 
       _tickSynth() {
         if (!this.isPlaying || this.isPaused || !this.ctx || this.mode !== 'synth') return;
         const stepSec = (60 / this.bpm) / 4;
-        const horizon = this.ctx.currentTime + 0.12;
+        const horizon = this.ctx.currentTime + 0.14;
         while (this.startCtxTime + this.stepIdx * stepSec < horizon) {
           const t = Math.max(this.ctx.currentTime, this.startCtxTime + this.stepIdx * stepSec);
           const b = this.stepIdx % 16;
@@ -935,7 +1031,7 @@
           if (b % 2 === 0) {
             const notes = [60, 64, 67, 72, 69, 67, 64, 62];
             const midi = notes[Math.floor(this.stepIdx / 2) % notes.length];
-            this._synthTone(440 * Math.pow(2, (midi - 69) / 12), t, stepSec * 1.4, 0.11);
+            this._synthTone(440 * Math.pow(2, (midi - 69) / 12), t, stepSec * 1.4, 0.18);
           }
           this.stepIdx++;
         }
@@ -943,9 +1039,9 @@
 
       _kick(t) {
         const o = this.ctx.createOscillator(), g = this.ctx.createGain();
-        o.frequency.setValueAtTime(140, t);
+        o.frequency.setValueAtTime(145, t);
         o.frequency.exponentialRampToValueAtTime(42, t + 0.12);
-        g.gain.setValueAtTime(0.45, t);
+        g.gain.setValueAtTime(0.55, t);
         g.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
         o.connect(g); g.connect(this.masterGain);
         o.start(t); o.stop(t + 0.16);
@@ -956,7 +1052,7 @@
         o.type = 'triangle';
         o.frequency.setValueAtTime(220, t);
         o.frequency.exponentialRampToValueAtTime(110, t + 0.08);
-        g.gain.setValueAtTime(0.2, t);
+        g.gain.setValueAtTime(0.28, t);
         g.gain.exponentialRampToValueAtTime(0.001, t + 0.1);
         o.connect(g); g.connect(this.masterGain);
         o.start(t); o.stop(t + 0.11);
@@ -975,12 +1071,6 @@
       getTimeSec() {
         if (!this.isPlaying) return 0;
         if (this.isPaused) return this.pausedAtSec;
-        if (this.mode === 'youtube' && ytPlayerInstance && typeof ytPlayerInstance.getCurrentTime === 'function') {
-          try {
-            const ytTime = ytPlayerInstance.getCurrentTime();
-            if (typeof ytTime === 'number' && ytTime > 0.05) return ytTime;
-          } catch (_) {}
-        }
         return this.ctx ? Math.max(0, this.ctx.currentTime - this.startCtxTime) : 0;
       }
 
@@ -988,54 +1078,49 @@
         if (!this.isPlaying || this.isPaused) return;
         this.pausedAtSec = this.getTimeSec();
         this.isPaused = true;
-        if (this.mode === 'youtube' && ytPlayerInstance && typeof ytPlayerInstance.pauseVideo === 'function') {
-          try { ytPlayerInstance.pauseVideo(); } catch (_) {}
-        }
       }
 
       resume() {
         if (!this.isPlaying || !this.isPaused) return;
         this.isPaused = false;
         if (this.ctx) this.startCtxTime = this.ctx.currentTime - this.pausedAtSec;
-        if (this.mode === 'youtube' && ytPlayerInstance && typeof ytPlayerInstance.playVideo === 'function') {
-          try { ytPlayerInstance.playVideo(); } catch (_) {}
-        }
       }
 
       stop() {
         this.isPlaying = false;
         this.isPaused = false;
         if (this.timerId) { clearInterval(this.timerId); this.timerId = null; }
-        if (ytPlayerInstance && typeof ytPlayerInstance.pauseVideo === 'function') {
-          try { ytPlayerInstance.pauseVideo(); } catch (_) {}
-        }
+        const ytWrap = document.getElementById('yt-player-wrapper');
+        const iframe = document.getElementById('yt-iframe');
+        if (ytWrap) ytWrap.classList.add('hidden-yt');
+        if (iframe) iframe.src = 'about:blank';
       }
 
       playHitSfx(judge) {
         const ctx = this.ensureContext();
         const now = ctx.currentTime;
-        const o = ctx.createOscillator(), g = ctx.createGain();
+        const o = this.ctx.createOscillator(), g = this.ctx.createGain();
         if (judge === 'PERFECT') {
           o.type = 'triangle';
           o.frequency.setValueAtTime(880, now);
           o.frequency.setValueAtTime(1174.66, now + 0.04);
-          g.gain.setValueAtTime(0.18, now);
+          g.gain.setValueAtTime(0.22, now);
           g.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
         } else if (judge === 'GREAT') {
           o.type = 'triangle';
           o.frequency.setValueAtTime(740, now);
-          g.gain.setValueAtTime(0.14, now);
+          g.gain.setValueAtTime(0.16, now);
           g.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
         } else if (judge === 'COOL') {
           o.type = 'sine';
           o.frequency.setValueAtTime(587.33, now);
-          g.gain.setValueAtTime(0.11, now);
+          g.gain.setValueAtTime(0.13, now);
           g.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
         } else {
           o.type = 'sawtooth';
           o.frequency.setValueAtTime(150, now);
           o.frequency.linearRampToValueAtTime(95, now + 0.12);
-          g.gain.setValueAtTime(0.12, now);
+          g.gain.setValueAtTime(0.14, now);
           g.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
         }
         o.connect(g); g.connect(this.masterGain);
@@ -1045,19 +1130,16 @@
       playCountdownBeep(isGo) {
         const ctx = this.ensureContext();
         const now = ctx.currentTime;
-        const o = ctx.createOscillator(), g = ctx.createGain();
+        const o = this.ctx.createOscillator(), g = this.ctx.createGain();
         o.type = 'sine';
         o.frequency.setValueAtTime(isGo ? 880 : 523.25, now);
-        g.gain.setValueAtTime(0.22, now);
+        g.gain.setValueAtTime(0.25, now);
         g.gain.exponentialRampToValueAtTime(0.001, now + (isGo ? 0.28 : 0.14));
         o.connect(g); g.connect(this.masterGain);
         o.start(now); o.stop(now + (isGo ? 0.3 : 0.15));
       }
     }
 
-    /* ========================================================================
-       4. CHART GENERATOR
-       ======================================================================== */
     function generateStepChart(song, diffConfig) {
       const notes = [];
       const beatSec = 60 / song.bpm;
@@ -1085,9 +1167,6 @@
       return notes.sort((a, b) => a.targetSec - b.targetSec || a.lane - b.lane);
     }
 
-    /* ========================================================================
-       5. NEON PEARL VISUALIZER & 4-LANE HIGHWAY RENDERER (Style B - No Humanoids)
-       ======================================================================== */
     class NeonPearlRenderer {
       constructor(canvas) {
         this.canvas = canvas;
@@ -1117,13 +1196,8 @@
         this.canvas.height = Math.floor(this.height * this.dpr);
       }
 
-      triggerLaneFlash(lane) {
-        if (lane >= 0 && lane < 4) this.laneFlashes[lane] = 1.0;
-      }
-
-      spawnBeatRipple(color = '#3ee4ec') {
-        this.ripples.push({ r: 40, maxR: Math.max(this.width, this.height) * 0.48, alpha: 0.75, color });
-      }
+      triggerLaneFlash(lane) { if (lane >= 0 && lane < 4) this.laneFlashes[lane] = 1.0; }
+      spawnBeatRipple(color = '#3ee4ec') { this.ripples.push({ r: 40, maxR: Math.max(this.width, this.height) * 0.48, alpha: 0.75, color }); }
 
       spawnJudgeEffect(lane, judge, dtMs) {
         const col = judge === 'PERFECT' ? '#ffe066' : judge === 'GREAT' ? '#3ee4ec' : judge === 'COOL' ? '#ff8ec8' : '#ff4d6d';
@@ -1194,64 +1268,42 @@
         ctx.save();
         ctx.scale(this.dpr, this.dpr);
 
-        // 1. Dreamy Pearl-Purple-Cyan Background Gradient
         const bg = ctx.createLinearGradient(0, 0, 0, H);
         if (isFever) {
-          bg.addColorStop(0, '#3e1268');
-          bg.addColorStop(0.5, '#641c7f');
-          bg.addColorStop(1, '#120826');
+          bg.addColorStop(0, '#3e1268'); bg.addColorStop(0.5, '#641c7f'); bg.addColorStop(1, '#120826');
         } else {
-          bg.addColorStop(0, '#1c0e42');
-          bg.addColorStop(0.55, '#2b1b64');
-          bg.addColorStop(1, '#0e0722');
+          bg.addColorStop(0, '#1c0e42'); bg.addColorStop(0.55, '#2b1b64'); bg.addColorStop(1, '#0e0722');
         }
         ctx.fillStyle = bg;
         ctx.fillRect(0, 0, W, H);
 
-        // 2. Rotating Stage Light Beams
         [
           { x: W * 0.15, a: 0.35 + Math.sin(t * 1.1) * 0.18, c: 'rgba(255,111,181,0.16)' },
           { x: W * 0.5,  a: Math.sin(t * 0.8) * 0.14, c: 'rgba(255,224,102,0.13)' },
           { x: W * 0.85, a: -0.35 - Math.sin(t * 1.1) * 0.18, c: 'rgba(62,228,236,0.16)' }
         ].forEach((b) => {
           ctx.save();
-          ctx.translate(b.x, -20);
-          ctx.rotate(b.a);
+          ctx.translate(b.x, -20); ctx.rotate(b.a);
           const g = ctx.createLinearGradient(0, 0, 0, H);
-          g.addColorStop(0, b.c);
-          g.addColorStop(1, 'rgba(255,255,255,0)');
+          g.addColorStop(0, b.c); g.addColorStop(1, 'rgba(255,255,255,0)');
           ctx.fillStyle = g;
           const bw = 90 + beatPulse * 48;
-          ctx.beginPath();
-          ctx.moveTo(-22, 0); ctx.lineTo(22, 0); ctx.lineTo(bw, H); ctx.lineTo(-bw, H);
-          ctx.closePath(); ctx.fill();
-          ctx.restore();
+          ctx.beginPath(); ctx.moveTo(-22, 0); ctx.lineTo(22, 0); ctx.lineTo(bw, H); ctx.lineTo(-bw, H);
+          ctx.closePath(); ctx.fill(); ctx.restore();
         });
 
-        // 3. Center Neon Pulse Rings (Audio Visualizer Core)
         const cx = W * 0.5, cy = H * 0.44;
         for (const r of this.ripples) {
-          ctx.save();
-          ctx.globalAlpha = r.alpha;
-          ctx.strokeStyle = r.color;
-          ctx.lineWidth = 3;
-          ctx.beginPath();
-          ctx.arc(cx, cy, r.r, 0, Math.PI * 2);
-          ctx.stroke();
-          ctx.restore();
+          ctx.save(); ctx.globalAlpha = r.alpha; ctx.strokeStyle = r.color; ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.arc(cx, cy, r.r, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
         }
 
-        // Outer glowing EQ ring behind highway
         const eqBaseR = Math.min(W, H) * (0.23 + beatPulse * 0.03);
         ctx.save();
         ctx.strokeStyle = isFever ? 'rgba(255,224,102,0.45)' : 'rgba(122,242,255,0.32)';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(cx, cy, eqBaseR, 0, Math.PI * 2);
-        ctx.stroke();
+        ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(cx, cy, eqBaseR, 0, Math.PI * 2); ctx.stroke();
         ctx.restore();
 
-        // Bottom Neon Spectrum Equalizer Bars
         const barW = W / this.eqBars.length;
         this.eqBars.forEach((bar, i) => {
           const target = (0.18 + Math.abs(Math.sin(t * 4.5 + bar.phase)) * 0.42 + beatPulse * 0.4) * (isFever ? 1.2 : 0.9);
@@ -1264,51 +1316,34 @@
           ctx.fillRect(i * barW + 2, H - bh, barW - 4, bh);
         });
 
-        // 4. Floating Pearl Starlight Particles
         for (const s of this.ambientStars) {
           ctx.save();
           ctx.globalAlpha = 0.25 + 0.7 * Math.abs(Math.sin(s.phase));
           ctx.fillStyle = '#fff9e6';
-          ctx.beginPath();
-          ctx.arc(s.x * W, s.y * H, s.r, 0, Math.PI * 2);
-          ctx.fill();
+          ctx.beginPath(); ctx.arc(s.x * W, s.y * H, s.r, 0, Math.PI * 2); ctx.fill();
           ctx.restore();
         }
 
-        // 5. 4-Lane Falling Highway (Aligned directly with bottom thumb pad)
         if (state.gameState === GAME_STATES.PLAYING || state.gameState === GAME_STATES.PAUSED || state.gameState === GAME_STATES.COUNTDOWN) {
           this._drawHighway(ctx, W, H, state, isFever);
           this._drawComboAndJudge(ctx, W, H, state, isFever);
         }
 
-        // 6. Hit Particles
         for (const p of this.particles) {
-          ctx.save();
-          ctx.globalAlpha = 1 - p.life / p.maxLife;
-          ctx.fillStyle = p.color;
-          ctx.beginPath();
-          ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.restore();
+          ctx.save(); ctx.globalAlpha = 1 - p.life / p.maxLife; ctx.fillStyle = p.color;
+          ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.fill(); ctx.restore();
         }
 
-        // 7. Countdown
         if (state.gameState === GAME_STATES.COUNTDOWN) {
           ctx.save();
-          ctx.fillStyle = 'rgba(14,7,34,0.45)';
-          ctx.fillRect(0, 0, W, H);
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
+          ctx.fillStyle = 'rgba(14,7,34,0.45)'; ctx.fillRect(0, 0, W, H);
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
           ctx.font = '900 88px "Fredoka", sans-serif';
-          ctx.fillStyle = '#ffe066';
-          ctx.strokeStyle = '#ff6fb5';
-          ctx.lineWidth = 7;
+          ctx.fillStyle = '#ffe066'; ctx.strokeStyle = '#ff6fb5'; ctx.lineWidth = 7;
           const lbl = state.countdownValue > 0 ? String(state.countdownValue) : 'GO!';
-          ctx.strokeText(lbl, W * 0.5, H * 0.45);
-          ctx.fillText(lbl, W * 0.5, H * 0.45);
+          ctx.strokeText(lbl, W * 0.5, H * 0.45); ctx.fillText(lbl, W * 0.5, H * 0.45);
           ctx.restore();
         }
-
         ctx.restore();
       }
 
@@ -1331,43 +1366,30 @@
         this._roundRect(ctx, hwX, topY, hwW, hwH, 20);
         ctx.fill();
         ctx.strokeStyle = isFever ? 'rgba(255,224,102,0.85)' : 'rgba(255,255,255,0.28)';
-        ctx.lineWidth = 1.8;
-        ctx.stroke();
+        ctx.lineWidth = 1.8; ctx.stroke();
 
-        // Lane lines & tap beams
         for (let i = 0; i < 4; i++) {
           const lx = hwX + i * laneW;
           if (i > 0) {
-            ctx.strokeStyle = 'rgba(255,255,255,0.12)';
-            ctx.lineWidth = 1;
+            ctx.strokeStyle = 'rgba(255,255,255,0.12)'; ctx.lineWidth = 1;
             ctx.beginPath(); ctx.moveTo(lx, topY + 8); ctx.lineTo(lx, receptorY + 22); ctx.stroke();
           }
           if (this.laneFlashes[i] > 0) {
             const beam = ctx.createLinearGradient(0, topY, 0, receptorY + 20);
-            beam.addColorStop(0, 'rgba(255,255,255,0)');
-            beam.addColorStop(1, LANE_COLORS[i].glow);
-            ctx.save();
-            ctx.globalAlpha = this.laneFlashes[i] * 0.5;
-            ctx.fillStyle = beam;
-            ctx.fillRect(lx + 2, topY + 6, laneW - 4, hwH - 8);
-            ctx.restore();
+            beam.addColorStop(0, 'rgba(255,255,255,0)'); beam.addColorStop(1, LANE_COLORS[i].glow);
+            ctx.save(); ctx.globalAlpha = this.laneFlashes[i] * 0.5; ctx.fillStyle = beam;
+            ctx.fillRect(lx + 2, topY + 6, laneW - 4, hwH - 8); ctx.restore();
           }
         }
 
-        // Receptor line
         ctx.strokeStyle = isFever ? '#ffe066' : 'rgba(255,255,255,0.7)';
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        ctx.moveTo(hwX + 6, receptorY);
-        ctx.lineTo(hwX + hwW - 6, receptorY);
-        ctx.stroke();
+        ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(hwX + 6, receptorY); ctx.lineTo(hwX + hwW - 6, receptorY); ctx.stroke();
 
         const noteSize = Math.min(56, laneW - 12);
         for (let i = 0; i < 4; i++) {
           const cx = hwX + i * laneW + laneW / 2;
           const pressed = this.laneFlashes[i] > 0.25;
-          ctx.save();
-          ctx.translate(cx, receptorY);
+          ctx.save(); ctx.translate(cx, receptorY);
           ctx.fillStyle = pressed ? LANE_COLORS[i].glow : 'rgba(20,11,45,0.75)';
           ctx.strokeStyle = pressed ? '#fff' : LANE_COLORS[i].main;
           ctx.lineWidth = pressed ? 3 : 2;
@@ -1376,16 +1398,11 @@
           ctx.fillStyle = pressed ? '#fff' : 'rgba(255,255,255,0.55)';
           ctx.font = `900 ${Math.floor(noteSize * 0.5)}px "Fredoka", sans-serif`;
           ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-          ctx.fillText(DIR_SYMBOL[DIRECTIONS[i]], 0, 1);
-          ctx.restore();
+          ctx.fillText(DIR_SYMBOL[DIRECTIONS[i]], 0, 1); ctx.restore();
         }
 
-        // Falling Notes
         ctx.save();
-        ctx.beginPath();
-        this._roundRect(ctx, hwX, topY, hwW, hwH, 20);
-        ctx.clip();
-
+        ctx.beginPath(); this._roundRect(ctx, hwX, topY, hwW, hwH, 20); ctx.clip();
         const t = state.songTimeSec;
         const speed = diff.scrollSpeedPx;
         for (let i = 0; i < state.notes.length; i++) {
@@ -1397,40 +1414,25 @@
 
           const cx = hwX + n.lane * laneW + laneW / 2;
           const col = LANE_COLORS[n.lane];
-          ctx.save();
-          ctx.translate(cx, ny);
-          ctx.shadowColor = col.glow;
-          ctx.shadowBlur = 12;
+          ctx.save(); ctx.translate(cx, ny);
+          ctx.shadowColor = col.glow; ctx.shadowBlur = 12;
           const ng = ctx.createLinearGradient(0, -noteSize / 2, 0, noteSize / 2);
           ng.addColorStop(0, col.light); ng.addColorStop(0.5, col.main); ng.addColorStop(1, '#2d145c');
-          ctx.fillStyle = ng;
-          ctx.strokeStyle = '#fff';
-          ctx.lineWidth = 2;
+          ctx.fillStyle = ng; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
           this._roundRect(ctx, -noteSize / 2, -noteSize / 2, noteSize, noteSize, 14);
-          ctx.fill(); ctx.stroke();
-          ctx.shadowBlur = 0;
-          ctx.fillStyle = '#fff';
-          ctx.font = `900 ${Math.floor(noteSize * 0.54)}px "Fredoka", sans-serif`;
+          ctx.fill(); ctx.stroke(); ctx.shadowBlur = 0;
+          ctx.fillStyle = '#fff'; ctx.font = `900 ${Math.floor(noteSize * 0.54)}px "Fredoka", sans-serif`;
           ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-          ctx.fillText(DIR_SYMBOL[n.dir], 0, 1);
-          ctx.restore();
+          ctx.fillText(DIR_SYMBOL[n.dir], 0, 1); ctx.restore();
         }
         ctx.restore();
 
-        // Hit Bursts
         for (const hb of this.hitBursts) {
           const p = hb.life / hb.maxLife;
           const cx = hwX + hb.lane * laneW + laneW / 2;
-          ctx.save();
-          ctx.globalAlpha = 1 - p;
-          ctx.strokeStyle = hb.color;
-          ctx.lineWidth = 3.5 * (1 - p);
-          ctx.beginPath();
-          ctx.arc(cx, receptorY, noteSize * (0.55 + p * 0.65), 0, Math.PI * 2);
-          ctx.stroke();
-          ctx.restore();
+          ctx.save(); ctx.globalAlpha = 1 - p; ctx.strokeStyle = hb.color; ctx.lineWidth = 3.5 * (1 - p);
+          ctx.beginPath(); ctx.arc(cx, receptorY, noteSize * (0.55 + p * 0.65), 0, Math.PI * 2); ctx.stroke(); ctx.restore();
         }
-
         ctx.restore();
       }
 
@@ -1456,14 +1458,10 @@
           ctx.translate(W * 0.5, H * 0.36 - p * 30);
           ctx.textAlign = 'center';
           ctx.font = '900 36px "Fredoka", sans-serif';
-          ctx.fillStyle = fj.color;
-          ctx.strokeStyle = '#140b2d';
-          ctx.lineWidth = 5;
-          ctx.strokeText(fj.text, 0, 0);
-          ctx.fillText(fj.text, 0, 0);
+          ctx.fillStyle = fj.color; ctx.strokeStyle = '#140b2d'; ctx.lineWidth = 5;
+          ctx.strokeText(fj.text, 0, 0); ctx.fillText(fj.text, 0, 0);
           if (fj.dtText) {
-            ctx.font = '700 12px "Fredoka", sans-serif';
-            ctx.fillStyle = '#fff';
+            ctx.font = '700 12px "Fredoka", sans-serif'; ctx.fillStyle = '#fff';
             ctx.fillText(fj.dtText, 0, 22);
           }
           ctx.restore();
@@ -1484,9 +1482,6 @@
       }
     }
 
-    /* ========================================================================
-       6. MAIN MULTIPLAYER APPLICATION CONTROLLER
-       ======================================================================== */
     class PearlBeatStageApp {
       constructor() {
         this.audio = new HybridAudioEngine();
@@ -1537,6 +1532,7 @@
         this._renderCategoryTabs();
         this._renderSongSelectUI();
         this._joinRoom(this.state.roomId);
+        this._updateReadyGateUI();
         this._setGameState(GAME_STATES.LOBBY);
       }
 
@@ -1554,12 +1550,48 @@
         el.innerHTML = `<span class="w-2 h-2 rounded-full ${isOnline ? 'bg-emerald-400' : 'bg-yellow-300'} inline-block"></span><span>${text}</span>`;
       }
 
+      _updateReadyGateUI() {
+        const readyBtn = document.getElementById('btn-toggle-ready');
+        const nextBtn = document.getElementById('btn-enter-song-select');
+        if (readyBtn) {
+          readyBtn.textContent = this.state.player.ready ? '✓ 我準備好了' : '⏳ 準備中...';
+        }
+        if (nextBtn) {
+          if (this.state.player.ready) {
+            nextBtn.classList.remove('is-locked');
+          } else {
+            nextBtn.classList.add('is-locked');
+          }
+        }
+      }
+
       _bindUI() {
         window.addEventListener('resize', () => this.renderer.resize());
         document.addEventListener('visibilitychange', () => {
           if (document.hidden && this.state.gameState === GAME_STATES.PLAYING) {
             this.pauseGame('偵測到切換分頁，已自動暫停。');
           }
+        });
+
+        // Global BGM toggle button & auto-unlock on first interaction in Lobby
+        const bgmBtn = document.getElementById('btn-global-bgm');
+        if (bgmBtn) {
+          bgmBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            this.audio.toggleLobbyBgm();
+          });
+        }
+        const autoStartBgmOnce = () => {
+          if (this.state.gameState === GAME_STATES.LOBBY || this.state.gameState === GAME_STATES.SONG_SELECT) {
+            if (!this.audio.bgmPlaying) this.audio.startLobbyBgm();
+          }
+          document.removeEventListener('pointerdown', autoStartBgmOnce);
+        };
+        document.addEventListener('pointerdown', autoStartBgmOnce, { once: true });
+
+        document.getElementById('btn-test-sound').addEventListener('click', () => {
+          this.audio.playTestChime();
+          showToast('🔊 已播放測試和弦！若有聽到聲音代表音訊正常');
         });
 
         document.getElementById('btn-gen-room').addEventListener('click', () => {
@@ -1581,6 +1613,7 @@
         });
 
         document.getElementById('btn-join-room').addEventListener('click', () => {
+          this.audio.ensureContext();
           this.state.player.nickname = document.getElementById('input-nickname').value.trim() || '星光玩家';
           const code = (document.getElementById('input-room-id').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '') || 'PEARL1').slice(0, 6);
           document.getElementById('input-room-id').value = code;
@@ -1601,16 +1634,26 @@
 
         document.getElementById('btn-toggle-ready').addEventListener('click', () => {
           this.state.player.ready = !this.state.player.ready;
-          document.getElementById('btn-toggle-ready').textContent = this.state.player.ready ? '✓ 我準備好了' : '⏳ 準備中...';
+          this._updateReadyGateUI();
           this._pushMyMemberState();
         });
 
         document.getElementById('btn-enter-song-select').addEventListener('click', () => {
+          if (!this.state.player.ready) {
+            showToast('請先點擊「我準備好了」再前往選歌！');
+            return;
+          }
           this.audio.ensureContext();
+          this.audio.stopLobbyBgm();
           this.state.player.nickname = document.getElementById('input-nickname').value.trim() || '星光玩家';
           this._pushMyMemberState();
           this._renderSongSelectUI();
           this._setGameState(GAME_STATES.SONG_SELECT);
+        });
+
+        document.getElementById('btn-back-lobby').addEventListener('click', () => {
+          this.audio.stop();
+          this._setGameState(GAME_STATES.LOBBY);
         });
 
         document.getElementById('btn-back-lobby').addEventListener('click', () => this._setGameState(GAME_STATES.LOBBY));
@@ -1638,7 +1681,7 @@
           };
           this.state.selectedSongId = this.state.customSong.id;
           this._renderSongSelectUI();
-          showToast(`已載入 YouTube 歌曲！建議試聽並微調 BPM`);
+          showToast('已載入 YouTube 歌曲！建議試聽並微調 BPM');
         });
 
         document.getElementById('slider-song-bpm').addEventListener('input', (e) => {
@@ -1679,6 +1722,21 @@
           this.audio.ensureContext();
           this._broadcastRoomStart();
           this.startCountdownAndGame();
+        });
+
+        document.getElementById('btn-hud-audio-toggle').addEventListener('click', () => {
+          if (this.audio.mode === 'youtube') {
+            this.audio.switchToSynth();
+            showToast('已手動切換為「內建節拍舞曲」播放！');
+          } else {
+            if (this.state.currentSong?.type === 'youtube') {
+              this.audio.startSong(this.state.currentSong);
+              showToast('已切換回 YouTube 流行歌播放！');
+            } else {
+              showToast('目前這首是內建合成舞曲。');
+            }
+          }
+          this.audio.updateAudioToggleIcon();
         });
 
         document.getElementById('btn-hud-pause').addEventListener('click', () => this.pauseGame('舞台暫停中。'));
@@ -1729,9 +1787,6 @@
         this.handleLaneHit(lane);
       }
 
-      /* ----------------------------------------------------------------------
-         CLOUD ROOM SYNC
-         ---------------------------------------------------------------------- */
       _joinRoom(roomId) {
         this.state.roomId = roomId;
         if (this.unsubRoom) { this.unsubRoom(); this.unsubRoom = null; }
@@ -1804,9 +1859,6 @@
         }
       }
 
-      /* ----------------------------------------------------------------------
-         UI RENDERERS
-         ---------------------------------------------------------------------- */
       _renderAvatarPicker() {
         const el = document.getElementById('avatar-picker');
         el.innerHTML = '';
@@ -1891,6 +1943,8 @@
             document.getElementById('val-song-bpm').textContent = `${song.bpm} bpm`;
             document.getElementById('slider-song-offset').value = song.offsetMs || 0;
             document.getElementById('val-song-offset').textContent = `${song.offsetMs || 0} ms`;
+            this.audio.previewSong(song);
+            showToast(`🎧 正在試聽：${song.title}`);
             this._renderSongSelectUI();
           });
           c.appendChild(tile);
@@ -1918,13 +1972,6 @@
         return BUILTIN_SONGS.find((s) => s.id === this.state.selectedSongId) || BUILTIN_SONGS[0];
       }
 
-      fallbackToSynthAudio() {
-        if (this.state.gameState === GAME_STATES.PLAYING) this.audio.switchToSynth();
-      }
-
-      /* ----------------------------------------------------------------------
-         GAMEPLAY LIFECYCLE
-         ---------------------------------------------------------------------- */
       _setGameState(st) {
         this.state.gameState = st;
         const map = {
@@ -1935,8 +1982,19 @@
           hud: document.getElementById('hud-layer')
         };
         Object.values(map).forEach((el) => el.classList.add('hidden-screen'));
+        const bgmBtn = document.getElementById('btn-global-bgm');
+        if (bgmBtn) {
+          if (st === GAME_STATES.LOBBY || st === GAME_STATES.SONG_SELECT || st === GAME_STATES.RESULT) {
+            bgmBtn.style.display = 'inline-flex';
+          } else {
+            bgmBtn.style.display = 'none';
+          }
+        }
         if (st === GAME_STATES.LOBBY) map.lobby.classList.remove('hidden-screen');
-        else if (st === GAME_STATES.SONG_SELECT) map.songSelect.classList.remove('hidden-screen');
+        else if (st === GAME_STATES.SONG_SELECT) {
+          this.audio.stopLobbyBgm();
+          map.songSelect.classList.remove('hidden-screen');
+        }
         else if (st === GAME_STATES.COUNTDOWN || st === GAME_STATES.PLAYING) map.hud.classList.remove('hidden-screen');
         else if (st === GAME_STATES.PAUSED) { map.hud.classList.remove('hidden-screen'); map.pause.classList.remove('hidden-screen'); }
         else if (st === GAME_STATES.RESULT) map.result.classList.remove('hidden-screen');
@@ -1974,6 +2032,7 @@
             this.state.countdownTimerId = setTimeout(() => {
               this._setGameState(GAME_STATES.PLAYING);
               this.audio.startSong(song);
+              this.audio.updateAudioToggleIcon();
             }, 450);
           }
         };
@@ -2041,7 +2100,6 @@
           this.state.score += Math.round((JUDGE_SCORES[judge] + Math.min(this.state.combo * 8, 200)) * mult);
         }
 
-        // Update Team Co-op Fever %
         const totalCombo = this.state.members.reduce((sum, m) => sum + (m.id === this.state.player.id ? this.state.combo : (m.combo || 0)), 0) || this.state.combo;
         const targetCombo = Math.max(15, this.state.members.length * 14);
         this.state.teamFeverPct = clamp((totalCombo / targetCombo) * 100, 0, 100);
