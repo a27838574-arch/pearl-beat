@@ -1451,8 +1451,13 @@
         });
 
         peerInstance.on('connection', (conn) => {
+          this.guestConns.set(conn.peer, conn);
           conn.on('open', () => {
             this.guestConns.set(conn.peer, conn);
+            updateLobbyButtons();
+            if (conn._memberId) {
+              this.broadcastState();
+            }
           });
           conn.on('data', (msg) => this.handleHostMessage(conn, msg));
           conn.on('close', () => {
@@ -1470,6 +1475,8 @@
               renderMembers();
               renderLiveLeaderboard();
               if (state.screen === 'RESULT') renderResult();
+            } else {
+              updateLobbyButtons();
             }
           });
         });
@@ -1493,6 +1500,8 @@
           showToast('網路連線元件尚未載入，目前以單機模式遊玩');
           return;
         }
+        state.nickname = document.getElementById('input-nickname').value.trim() || '星光舞者';
+        state.roomCode = (document.getElementById('input-room-code').value || 'PEARL1').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6) || 'PEARL1';
         this.destroyPeer();
         state.role = 'HOST';
         state.connectedRoom = false;
@@ -1553,9 +1562,13 @@
           showToast('網路連線元件尚未載入，請檢查網路');
           return;
         }
+        state.nickname = document.getElementById('input-nickname').value.trim() || '星光舞者';
+        state.roomCode = (document.getElementById('input-room-code').value || 'PEARL1').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6) || 'PEARL1';
         this.destroyPeer();
         state.role = 'GUEST';
         state.connectedRoom = false;
+        state.ready = false;
+        updateReadyBtnUI();
         const hostPeerId = `pearlbeat-room-${state.roomCode}`;
         this.setBadge(`正在加入 ${state.roomCode}...`, 'bg-amber-400 animate-pulse');
 
@@ -1666,13 +1679,14 @@
       // 房主處理成員訊息
       handleHostMessage(conn, msg) {
         if (!msg || !msg.type) return;
+        this.guestConns.set(conn.peer, conn);
         if (msg.type === 'JOIN') {
           conn._memberId = msg.id;
           state.members[msg.id] = {
             id: msg.id,
             nickname: msg.nickname || '星光舞伴',
             role: 'GUEST',
-            ready: !!msg.ready,
+            ready: false,
             score: 0,
             combo: 0,
             maxCombo: 0,
@@ -1680,9 +1694,15 @@
             finished: false,
             status: 'ready'
           };
-          showToast(`🎉 ${msg.nickname} 加入了房間！`);
-          this.broadcastState();
-          renderMembers();
+          // 若房主原本已在選歌畫面，有新成員加入時強制退回大廳等待全員準備
+          if (state.screen === 'SONG_SELECT') {
+            showToast(`🎉 ${msg.nickname} 加入房間，已返回大廳等待全員準備！`, 3200);
+            switchScreen('LOBBY');
+          } else {
+            showToast(`🎉 ${msg.nickname} 加入了房間！`);
+            this.broadcastState();
+            renderMembers();
+          }
         } else if (msg.type === 'REJOIN_AFTER_TRANSFER') {
           conn._memberId = msg.id;
           if (msg.member) {
@@ -1746,6 +1766,10 @@
         if (!msg || !msg.type) return;
         if (msg.type === 'STATE_SYNC') {
           state.members = msg.members || state.members;
+          if (state.members[state.myId]) {
+            state.ready = !!state.members[state.myId].ready;
+            updateReadyBtnUI();
+          }
           const found = BUILTIN_SONGS.find((s) => s.id === msg.selectedSongId);
           if (found) state.selectedSong = found;
           if (msg.difficulty) state.difficulty = msg.difficulty;
@@ -1833,7 +1857,12 @@
         const activeMembers = Object.values(state.members).filter((m) => m.status !== 'left');
         const unreadyMembers = activeMembers.filter((m) => !m.ready);
         const readyCount = activeMembers.length - unreadyMembers.length;
-        if (unreadyMembers.length > 0) {
+        const pendingJoins = state.connectedRoom ? Math.max(0, net.guestConns.size - (activeMembers.length - 1)) : 0;
+        if (pendingJoins > 0) {
+          goSongsBtn.disabled = true;
+          goSongsBtn.textContent = '等待新成員同步中...';
+          hint.textContent = '有成員正在加入房間，請稍候片刻';
+        } else if (unreadyMembers.length > 0) {
           goSongsBtn.disabled = true;
           goSongsBtn.textContent = `等待全員準備好 (${readyCount}/${activeMembers.length})`;
           hint.textContent = `還有 ${unreadyMembers.map((m) => m.nickname).join('、')} 尚未準備`;
@@ -1991,6 +2020,20 @@
     }
 
     function switchScreen(target) {
+      // 最後防線：房主從大廳進選歌前，強制確認房內全員皆已準備好
+      if (target === 'SONG_SELECT' && state.screen === 'LOBBY' && state.role === 'HOST') {
+        const activeMembers = Object.values(state.members).filter((m) => m.status !== 'left');
+        const unreadyMembers = activeMembers.filter((m) => !m.ready);
+        const pendingJoins = state.connectedRoom ? Math.max(0, net.guestConns.size - (activeMembers.length - 1)) : 0;
+        if (pendingJoins > 0) {
+          showToast('有成員正在加入房間，請稍候再進入選歌');
+          return;
+        }
+        if (unreadyMembers.length > 0) {
+          showToast(`還有 ${unreadyMembers.map((m) => m.nickname).join('、')} 尚未準備好！`);
+          return;
+        }
+      }
       if (state.rafId) {
         cancelAnimationFrame(state.rafId);
         state.rafId = null;
@@ -2606,6 +2649,11 @@
       }
       const activeMembers = Object.values(state.members).filter((m) => m.status !== 'left');
       const unreadyMembers = activeMembers.filter((m) => !m.ready);
+      const pendingJoins = state.connectedRoom ? Math.max(0, net.guestConns.size - (activeMembers.length - 1)) : 0;
+      if (pendingJoins > 0) {
+        showToast('有成員正在加入房間，請稍候！');
+        return;
+      }
       if (unreadyMembers.length > 0) {
         showToast(`還有 ${unreadyMembers.map((m) => m.nickname).join('、')} 尚未準備好！`);
         return;
