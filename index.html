@@ -1121,8 +1121,9 @@
           this.localAudioEl.preload = 'auto';
         }
         this.localAudioEl.onerror = () => {
+          if (!this.isPlaying || this.localAudioUrl !== url) return;
           console.warn('Local audio unavailable:', url);
-          showToast('未偵測到 ' + url + '，自動播放鋼琴弦樂抒情編曲');
+          showToast('未偵測到 ' + url + '，自動播放內建編曲');
           this.switchToSynth();
         };
         if (this.localAudioUrl !== url) {
@@ -1827,95 +1828,22 @@
       if (state.role === 'GUEST') {
         goSongsBtn.disabled = true;
         goSongsBtn.textContent = '等待房主前往選歌...';
-        hint.textContent = '你是房內成員：按下「我準備好了！」，等房主進入選歌後可推薦音樂';
+        hint.textContent = '你是房內成員：按下「我準備好了！」，等全員準備完成由房主帶隊選歌';
       } else {
-        goSongsBtn.disabled = false;
-        goSongsBtn.textContent = '前往選歌 🎵';
-        hint.textContent = '你是房主：請先點擊「我準備好了！」再前往選歌';
-      }
-    }
-
-    function updateReadyBtnUI() {
-      const btn = document.getElementById('btn-ready-toggle');
-      btn.textContent = state.ready ? '⏳ 取消準備' : '✅ 我準備好了！';
-      btn.className = state.ready
-        ? 'w-full py-2.5 rounded-xl bg-amber-500/80 hover:bg-amber-500 text-xs font-black shadow transition'
-        : 'w-full py-2.5 rounded-xl bg-emerald-500/80 hover:bg-emerald-500 text-xs font-black shadow transition';
-    }
-
-    function updateSongScreenPermissions() {
-      const isHost = state.role === 'HOST';
-      document.getElementById('btn-back-lobby').classList.toggle('hidden', !isHost);
-      document.getElementById('btn-leave-room-songs').classList.toggle('hidden', isHost);
-      document.getElementById('host-custom-audio-row').classList.toggle('hidden', !isHost);
-      document.getElementById('song-role-subtitle').textContent = isHost
-        ? '你是房主：點選歌曲立即試聽並同步全房（可接收成員推薦）'
-        : '你是成員：可點歌試聽並按「💌 推薦」給房主，由房主決定歌曲與開跳';
-
-      const startBtn = document.getElementById('btn-start-game');
-      startBtn.disabled = !isHost;
-      startBtn.textContent = isHost ? '全員登台開跳！' : '等待房主選擇曲目並開跳...';
-
-      document.querySelectorAll('.diff-btn').forEach((b) => {
-        b.disabled = !isHost;
-        b.classList.toggle('opacity-60', !isHost);
-      });
-    }
-
-    function updateDifficultyUI() {
-      document.querySelectorAll('.diff-btn').forEach((b) => {
-        const active = b.dataset.diff === state.difficulty;
-        b.className = active
-          ? 'diff-btn py-2 rounded-xl text-xs font-black border border-pink-400 bg-pink-500/65 transition'
-          : 'diff-btn py-2 rounded-xl text-xs font-black border border-white/20 bg-white/10 transition';
-      });
-      updateSongScreenPermissions();
-    }
-
-    function switchScreen(name) {
-      state.screen = name;
-      if (name !== 'PLAYING') {
-        if (state.rafId) {
-          cancelAnimationFrame(state.rafId);
-          state.rafId = null;
+        const activeMembers = Object.values(state.members).filter((m) => m.status !== 'left');
+        const unreadyMembers = activeMembers.filter((m) => !m.ready);
+        const readyCount = activeMembers.length - unreadyMembers.length;
+        if (unreadyMembers.length > 0) {
+          goSongsBtn.disabled = true;
+          goSongsBtn.textContent = `等待全員準備好 (${readyCount}/${activeMembers.length})`;
+          hint.textContent = `還有 ${unreadyMembers.map((m) => m.nickname).join('、')} 尚未準備`;
+        } else {
+          goSongsBtn.disabled = false;
+          goSongsBtn.textContent = '前往選歌 🎵';
+          hint.textContent = '全員已準備就緒！點擊「前往選歌」開始挑選曲目';
         }
-        if (state.countdownTimer) {
-          clearInterval(state.countdownTimer);
-          state.countdownTimer = null;
-        }
-        document.getElementById('countdown-overlay').classList.add('hidden');
-      }
-      ['screen-lobby', 'screen-songs', 'screen-game', 'screen-result'].forEach((id) => {
-        document.getElementById(id).classList.add('hidden');
-      });
-
-      if (name === 'LOBBY') {
-        document.getElementById('screen-lobby').classList.remove('hidden');
-        audioEngine.stopAll();
-        audioEngine.startLobbyBgm();
-        updateLobbyButtons();
-        renderMembers();
-        if (state.role === 'HOST') net.broadcastState();
-      } else if (name === 'SONG_SELECT') {
-        document.getElementById('screen-songs').classList.remove('hidden');
-        // 進入選歌畫面立刻停止首頁背景音樂
-        audioEngine.stopLobbyBgm();
-        audioEngine.stopAll();
-        renderSongs();
-        updateDifficultyUI();
-        if (state.role === 'HOST') net.broadcastState();
-      } else if (name === 'PLAYING') {
-        document.getElementById('screen-game').classList.remove('hidden');
-        audioEngine.stopLobbyBgm();
-        resizeCanvas();
-        renderLiveLeaderboard();
-      } else if (name === 'RESULT') {
-        document.getElementById('screen-result').classList.remove('hidden');
-        audioEngine.stopAll();
-        renderResult();
       }
     }
-
     function renderMembers() {
       const box = document.getElementById('member-list');
       const membersArr = Object.values(state.members);
@@ -1937,241 +1865,310 @@
           `;
         })
         .join('');
+      // 每次成員或準備狀態變動時，即時更新房主「前往選歌」按鈕狀態
+      updateLobbyButtons();
+    }
+
+    function updateReadyBtnUI() {
+      const btn = document.getElementById('btn-ready-toggle');
+      if (!btn) return;
+      if (state.ready) {
+        btn.textContent = '🎉 已準備好（點擊可取消）';
+        btn.className = 'w-full py-2.5 rounded-xl bg-amber-500/80 hover:bg-amber-500 text-xs font-black shadow transition';
+      } else {
+        btn.textContent = '✅ 我準備好了！';
+        btn.className = 'w-full py-2.5 rounded-xl bg-emerald-500/80 hover:bg-emerald-500 text-xs font-black shadow transition';
+      }
+    }
+
+    function updateSongScreenPermissions() {
+      const isHost = state.role === 'HOST';
+      const backBtn = document.getElementById('btn-back-lobby');
+      const leaveBtn = document.getElementById('btn-leave-room-songs');
+      const subtitle = document.getElementById('song-role-subtitle');
+      const customRow = document.getElementById('host-custom-audio-row');
+      const startBtn = document.getElementById('btn-start-game');
+
+      if (backBtn) backBtn.classList.toggle('hidden', !isHost);
+      if (leaveBtn) leaveBtn.classList.toggle('hidden', !state.connectedRoom || isHost);
+      if (customRow) customRow.classList.toggle('hidden', !isHost);
+
+      if (subtitle) {
+        subtitle.textContent = isHost
+          ? '你是房主：點選歌曲立即試聽並同步給全房'
+          : '你是成員：可點擊「💌 推薦」向房主推薦想跳的歌';
+      }
+
+      document.querySelectorAll('.diff-btn').forEach((btn) => {
+        btn.disabled = !isHost;
+        btn.classList.toggle('opacity-50', !isHost);
+      });
+
+      if (startBtn) {
+        startBtn.disabled = !isHost;
+        startBtn.textContent = isHost ? '全員登台開跳！' : '等待房主按下開始...';
+      }
+    }
+
+    function updateDifficultyUI() {
+      document.querySelectorAll('.diff-btn').forEach((btn) => {
+        const active = btn.dataset.diff === state.difficulty;
+        btn.className = active
+          ? 'diff-btn py-2 rounded-xl text-xs font-black border border-pink-400 bg-pink-500/60 transition'
+          : 'diff-btn py-2 rounded-xl text-xs font-black border border-white/20 bg-white/10 transition';
+      });
     }
 
     function renderSongs() {
       const list = document.getElementById('song-list');
-      const isHost = state.role === 'HOST';
-      list.innerHTML = '';
-
-      const filtered =
-        state.selectedCategory === '全部'
-          ? BUILTIN_SONGS
-          : BUILTIN_SONGS.filter((s) => s.category === state.selectedCategory);
-
-      filtered.forEach((song) => {
-        const active = state.selectedSong.id === song.id;
-        const card = document.createElement('div');
-        card.className = `w-full text-left p-3 rounded-2xl border transition cursor-pointer ${
-          active ? 'bg-pink-500/30 border-pink-300 shadow-lg' : 'glass-panel border-white/15 hover:bg-white/10'
-        }`;
-
-        card.innerHTML = `
-          <div class="flex items-center justify-between gap-2">
-            <span class="font-bold text-sm truncate">${song.title}</span>
-            <div class="flex items-center gap-1.5 shrink-0">
-              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-black/45 text-sky-200">${song.category}・${song.bpm} BPM</span>
-              ${
-                !isHost
-                  ? `<button class="btn-recommend px-2 py-0.5 rounded-lg bg-fuchsia-500/85 hover:bg-fuchsia-400 text-[10px] font-black text-white shadow">💌 推薦</button>`
-                  : ''
-              }
-            </div>
-          </div>
-          <div class="text-[11px] text-purple-200/80 mt-0.5 truncate">${song.subtitle}</div>
-        `;
-
-        // 點選歌曲卡片
-        card.addEventListener('click', (e) => {
-          // 如果是成員點到「推薦」按鈕，單獨處理推薦
-          if (e.target.closest('.btn-recommend')) {
-            e.stopPropagation();
-            net.sendToHost({
-              type: 'RECOMMEND',
-              fromName: state.nickname,
-              songId: song.id,
-              songTitle: song.title
-            });
-            showToast(`💌 已向房主推薦《${song.title}》！`);
-            return;
-          }
-
-          // 點歌立即試聽（房主同時同步給全房，成員僅在本機試聽）
-          if (isHost) {
-            state.selectedSong = song;
-            document.getElementById('current-bpm-label').textContent = `${song.bpm} BPM`;
-            renderSongs();
-            audioEngine.startSong(song);
-            net.broadcastState();
-          } else {
-            audioEngine.startSong(song);
-            showToast(`🎧 試聽《${song.title}》（點「💌 推薦」可推薦給房主）`);
-          }
-        });
-
-        list.appendChild(card);
-      });
-    }
-
-    // 左側即時分數排行渲染（支援精簡/展開與狀態標籤）
-    function renderLiveLeaderboard() {
-      const list = document.getElementById('live-rank-list');
-      const countEl = document.getElementById('live-rank-count');
-      const toggleIcon = document.getElementById('live-rank-toggle-icon');
       if (!list) return;
+      const isHost = state.role === 'HOST';
+      const filtered = BUILTIN_SONGS.filter((s) => {
+        if (state.selectedCategory === '全部') return true;
+        return s.category === state.selectedCategory;
+      });
 
-      const sorted = Object.values(state.members).sort((a, b) => (b.score || 0) - (a.score || 0));
-      const activeCount = sorted.filter((m) => m.status !== 'left').length;
-      if (countEl) countEl.textContent = `${activeCount}P`;
-      if (toggleIcon) toggleIcon.textContent = state.leaderboardExpanded ? '▴展開' : '▾精簡';
-
-      let displayList = sorted;
-      if (!state.leaderboardExpanded && sorted.length > 3) {
-        const myIdx = sorted.findIndex((m) => m.id === state.myId);
-        const start = clamp(myIdx - 1, 0, Math.max(0, sorted.length - 3));
-        displayList = sorted.slice(start, start + 3);
-      } else {
-        displayList = sorted.slice(0, 6);
+      if (filtered.length === 0) {
+        list.innerHTML = '<div class="text-center text-xs text-purple-200/70 py-8">此分類目前沒有歌曲</div>';
+        return;
       }
 
-      const medals = ['🥇', '🥈', '🥉'];
-      const statusTag = (st) => {
-        if (st === 'left') return '<span class="text-[8px] text-rose-300">已離</span>';
-        if (st === 'finished') return '<span class="text-[8px] text-emerald-300">完成</span>';
-        return '';
-      };
-
-      list.innerHTML = displayList
-        .map((m) => {
-          const idx = sorted.findIndex((x) => x.id === m.id);
-          const isMe = m.id === state.myId;
-          const rankIcon = medals[idx] || `${idx + 1}.`;
+      list.innerHTML = filtered
+        .map((song) => {
+          const isSelected = state.selectedSong && state.selectedSong.id === song.id;
+          const borderClass = isSelected
+            ? 'border-pink-400 bg-pink-500/25 shadow-[0_0_15px_rgba(244,114,182,0.35)]'
+            : 'border-white/15 bg-white/8 hover:bg-white/12';
+          const actionHtml = isHost
+            ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${isSelected ? 'bg-pink-500 text-white' : 'bg-black/35 text-sky-200'}">${song.bpm} BPM</span>`
+            : `<button data-rec-id="${song.id}" class="btn-rec-song px-2.5 py-1 rounded-lg bg-fuchsia-500/80 hover:bg-fuchsia-500 text-[10px] font-bold text-white whitespace-nowrap">💌 推薦</button>`;
           return `
-            <div class="flex items-center justify-between gap-1 px-1.5 py-1 rounded-lg ${isMe ? 'bg-pink-500/35 border border-pink-300/40' : 'bg-black/25'} ${m.status === 'left' ? 'opacity-55' : ''}">
-              <span class="truncate font-semibold">${rankIcon} ${m.nickname} ${statusTag(m.status)}</span>
-              <span class="font-mono font-bold text-amber-200 shrink-0">${(m.score || 0).toLocaleString()}</span>
+            <div data-song-id="${song.id}" class="song-card glass-panel rounded-2xl p-3 border ${borderClass} cursor-pointer transition flex items-center justify-between gap-2">
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-1.5">
+                  <span class="px-1.5 py-0.5 rounded bg-white/15 text-[9px] font-bold text-pink-200 shrink-0">${song.category}</span>
+                  <span class="font-bold text-xs sm:text-sm truncate text-white">${song.title}</span>
+                </div>
+                <p class="text-[10px] text-purple-200/75 truncate mt-0.5">${song.subtitle}</p>
+              </div>
+              <div class="shrink-0">${actionHtml}</div>
             </div>
           `;
         })
         .join('');
+
+      list.querySelectorAll('.song-card').forEach((card) => {
+        card.addEventListener('click', (e) => {
+          if (e.target.closest('.btn-rec-song')) return;
+          if (!isHost) {
+            showToast('請點擊右側「💌 推薦」按鈕推薦給房主');
+            return;
+          }
+          const song = BUILTIN_SONGS.find((s) => s.id === card.dataset.songId);
+          if (!song) return;
+          state.selectedSong = song;
+          document.getElementById('current-bpm-label').textContent = `${song.bpm} BPM`;
+          renderSongs();
+          audioEngine.startSong(song);
+          if (state.connectedRoom) net.broadcastState();
+        });
+      });
+
+      list.querySelectorAll('.btn-rec-song').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const song = BUILTIN_SONGS.find((s) => s.id === btn.dataset.recId);
+          if (!song) return;
+          net.sendToHost({
+            type: 'RECOMMEND',
+            songId: song.id,
+            songTitle: song.title,
+            fromName: state.nickname
+          });
+          showToast(`💌 已推薦《${song.title}》給房主！`);
+        });
+      });
+    }
+
+    function switchScreen(target) {
+      if (state.rafId) {
+        cancelAnimationFrame(state.rafId);
+        state.rafId = null;
+      }
+      if (state.countdownTimer) {
+        clearInterval(state.countdownTimer);
+        state.countdownTimer = null;
+      }
+      document.getElementById('countdown-overlay').classList.add('hidden');
+      document.getElementById('pause-overlay').classList.add('hidden');
+
+      state.screen = target;
+      const map = {
+        LOBBY: 'screen-lobby',
+        SONG_SELECT: 'screen-songs',
+        PLAYING: 'screen-game',
+        RESULT: 'screen-result'
+      };
+      Object.entries(map).forEach(([key, elId]) => {
+        const el = document.getElementById(elId);
+        if (el) el.classList.toggle('hidden', key !== target);
+      });
+
+      if (target === 'LOBBY') {
+        audioEngine.stopAll();
+        if (audioEngine.bgmEnabled) audioEngine.startLobbyBgm();
+        renderMembers();
+        updateReadyBtnUI();
+        updateLobbyButtons();
+        if (state.connectedRoom && state.role === 'HOST') net.broadcastState();
+      } else if (target === 'SONG_SELECT') {
+        audioEngine.stopLobbyBgm();
+        audioEngine.stopAll();
+        document.getElementById('recommend-banner').classList.add('hidden');
+        document.getElementById('current-bpm-label').textContent = `${state.selectedSong.bpm} BPM`;
+        updateSongScreenPermissions();
+        updateDifficultyUI();
+        renderSongs();
+        if (state.connectedRoom && state.role === 'HOST') net.broadcastState();
+      } else if (target === 'RESULT') {
+        audioEngine.stopAll();
+        renderResult();
+      }
     }
 
     /* =========================================================================
-       6. 譜面產生與遊戲主迴圈 (Canvas)
+       6. 遊戲核心：畫布、譜面生成、倒數、即時排行與判定邏輯
     ========================================================================= */
     const canvas = document.getElementById('stage-canvas');
     const ctx = canvas.getContext('2d');
 
     function resizeCanvas() {
-      const dpr = window.devicePixelRatio || 1;
-      canvas.width = window.innerWidth * dpr;
-      canvas.height = window.innerHeight * dpr;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      canvas.width = Math.floor(w * dpr);
+      canvas.height = Math.floor(h * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
     window.addEventListener('resize', resizeCanvas);
 
-    function buildChart(song, diff, seed = 2026) {
-      const rand = createSeededRandom(seed);
-      const beatSec = 60 / song.bpm;
-      const stepSec = diff === 'EASY' ? beatSec : diff === 'NORMAL' ? beatSec : beatSec / 2;
+    function generateNotes(song, difficulty, seed) {
+      const rng = createSeededRandom(seed);
+      const beatSec = 60 / (song.bpm || 110);
+      const totalDur = song.durationSec || 100;
       const notes = [];
-      let t = 2.0; // 開頭預留 2 秒緩衝
+      let t = beatSec * 4; // 前 4 拍預留視覺反應時間
       let lastLane = -1;
-      while (t < song.durationSec - 2) {
-        let lane = Math.floor(rand() * 4);
-        if (lane === lastLane && rand() < 0.6) lane = (lane + 1) % 4;
-        lastLane = lane;
-        notes.push({ time: t, lane, hit: false, missed: false });
-        if (diff === 'HARD' && rand() < 0.22) {
-          notes.push({ time: t, lane: (lane + 2) % 4, hit: false, missed: false });
+
+      const stepBeats = difficulty === 'EASY' ? 1 : difficulty === 'NORMAL' ? 0.5 : 0.5;
+      const density = difficulty === 'EASY' ? 0.65 : difficulty === 'NORMAL' ? 0.62 : 0.85;
+      const doubleChance = difficulty === 'HARD' ? 0.16 : 0;
+
+      while (t < totalDur - 2.5) {
+        if (rng() < density) {
+          let lane = Math.floor(rng() * 4);
+          if (lane === lastLane && rng() < 0.7) lane = (lane + 1 + Math.floor(rng() * 3)) % 4;
+          notes.push({ time: t, lane, hit: false, missed: false });
+          lastLane = lane;
+
+          if (doubleChance > 0 && rng() < doubleChance) {
+            const lane2 = (lane + 1 + Math.floor(rng() * 3)) % 4;
+            notes.push({ time: t, lane: lane2, hit: false, missed: false });
+          }
         }
-        t += stepSec * (diff === 'HARD' ? 1 : rand() < 0.22 ? 2 : 1);
+        t += beatSec * stepBeats;
       }
       return notes;
     }
 
-    // 房主觸發全房開跳
     function hostStartGame() {
       if (state.role !== 'HOST') return;
       const seed = Math.floor(Math.random() * 1000000);
-      net.broadcast({
-        type: 'START_GAME',
-        songId: state.selectedSong.id,
-        difficulty: state.difficulty,
-        seed
-      });
+      if (state.connectedRoom) {
+        net.broadcast({
+          type: 'START_GAME',
+          songId: state.selectedSong.id,
+          difficulty: state.difficulty,
+          seed
+        });
+      }
       launchGameLocal(seed);
     }
 
-    // 本機啟動遊戲：先完全停止試聽音樂 -> 倒數 3-2-1 播放倒數音效 -> GO! 後才播音樂
-    function launchGameLocal(seed = 2026) {
-      audioEngine.stopAll();
+    function launchGameLocal(seed) {
       audioEngine.stopLobbyBgm();
+      audioEngine.stopAll();
+      if (state.rafId) {
+        cancelAnimationFrame(state.rafId);
+        state.rafId = null;
+      }
+      if (state.countdownTimer) {
+        clearInterval(state.countdownTimer);
+        state.countdownTimer = null;
+      }
+
       state.score = 0;
       state.combo = 0;
       state.maxCombo = 0;
       state.fever = 0;
       state.counts = { PERFECT: 0, GREAT: 0, COOL: 0, MISS: 0 };
-      state.notes = buildChart(state.selectedSong, state.difficulty, seed);
       state.laneFlash = [0, 0, 0, 0];
       state.particles = [];
-      document.getElementById('pause-overlay').classList.add('hidden');
+      state.notes = generateNotes(state.selectedSong, state.difficulty, seed);
 
-      // 清理上一局已離開的成員，並重置房內所有人本局分數與狀態
-      Object.keys(state.members).forEach((id) => {
-        if (state.members[id].status === 'left') {
-          delete state.members[id];
-        } else {
-          Object.assign(state.members[id], {
-            score: 0,
-            combo: 0,
-            maxCombo: 0,
-            fever: 0,
-            finished: false,
-            status: 'playing'
-          });
+      Object.values(state.members).forEach((m) => {
+        if (m.status !== 'left') {
+          m.score = 0;
+          m.combo = 0;
+          m.maxCombo = 0;
+          m.fever = 0;
+          m.finished = false;
+          m.status = 'playing';
         }
       });
 
-      // 依單機／多人更新右上角選單按鈕文字
-      const pauseBtn = document.getElementById('btn-pause');
-      if (pauseBtn) pauseBtn.textContent = isMultiplayer() ? '☰ 選單' : '⏸ 暫停';
+      switchScreen('PLAYING');
+      resizeCanvas();
 
       document.getElementById('hud-song-title').textContent = state.selectedSong.title;
       document.getElementById('hud-progress-bar').style.width = '0%';
       document.getElementById('hud-time-display').textContent = `0:00 / ${formatTimeSec(state.selectedSong.durationSec)}`;
+      document.getElementById('hud-score').textContent = '0';
+      document.getElementById('hud-combo').textContent = '0 COMBO';
+      document.getElementById('hud-fever-bar').style.width = '0%';
+      document.getElementById('hud-fever-pct').textContent = '0%';
+      document.getElementById('btn-pause').textContent = isMultiplayer() ? '☰ 選單' : '⏸ 暫停';
+      renderLiveLeaderboard();
 
-      switchScreen('PLAYING');
-
+      // 倒數 3-2-1-GO（倒數期間完全靜音歌曲，只播倒數音效）
       const overlay = document.getElementById('countdown-overlay');
-      const txt = document.getElementById('countdown-text');
+      const cdText = document.getElementById('countdown-text');
       overlay.classList.remove('hidden');
+      const steps = ['3', '2', '1', 'GO!'];
+      let idx = 0;
 
-      let c = 3;
-      txt.textContent = c;
-      audioEngine.playCountdownBeep(false);
-
-      if (state.countdownTimer) clearInterval(state.countdownTimer);
-      state.countdownTimer = setInterval(() => {
-        c--;
-        if (c > 0) {
-          txt.textContent = c;
-          audioEngine.playCountdownBeep(false);
-        } else if (c === 0) {
-          txt.textContent = 'GO!';
-          audioEngine.playCountdownBeep(true);
+      const runStep = () => {
+        if (state.screen !== 'PLAYING') {
+          clearInterval(state.countdownTimer);
+          state.countdownTimer = null;
+          return;
+        }
+        if (idx < steps.length) {
+          const label = steps[idx];
+          cdText.textContent = label;
+          audioEngine.playCountdownBeep(label === 'GO!');
+          idx++;
         } else {
           clearInterval(state.countdownTimer);
           state.countdownTimer = null;
           overlay.classList.add('hidden');
-          // 倒數結束後才正式開始播放音樂與啟動主迴圈
           audioEngine.startSong(state.selectedSong);
-          if (state.rafId) cancelAnimationFrame(state.rafId);
           state.rafId = requestAnimationFrame(gameLoop);
         }
-      }, 750);
-    }
+      };
 
-    function showJudge(label, color) {
-      const el = document.getElementById('judge-banner');
-      el.textContent = label;
-      el.style.color = color;
-      el.classList.remove('opacity-0', 'scale-90');
-      el.classList.add('opacity-100', 'scale-110');
-      setTimeout(() => {
-        el.classList.remove('opacity-100', 'scale-110');
-        el.classList.add('opacity-0', 'scale-90');
-      }, 220);
+      runStep();
+      state.countdownTimer = setInterval(runStep, 750);
     }
 
     function syncMyScore(finished = false) {
@@ -2208,20 +2205,75 @@
       }
     }
 
+    function renderLiveLeaderboard() {
+      const list = document.getElementById('live-rank-list');
+      const countEl = document.getElementById('live-rank-count');
+      const iconEl = document.getElementById('live-rank-toggle-icon');
+      if (!list) return;
+
+      const sorted = Object.values(state.members).sort((a, b) => (b.score || 0) - (a.score || 0));
+      if (countEl) countEl.textContent = `${sorted.length}P`;
+      if (iconEl) iconEl.textContent = state.leaderboardExpanded ? '▴收合' : '▾展開';
+
+      let displayList = sorted.map((m, idx) => ({ ...m, rank: idx + 1 }));
+      if (!state.leaderboardExpanded && displayList.length > 3) {
+        const myIdx = displayList.findIndex((m) => m.id === state.myId);
+        const picked = new Set([0]);
+        if (myIdx >= 0) {
+          picked.add(myIdx);
+          if (myIdx > 0) picked.add(myIdx - 1);
+          else if (displayList.length > 1) picked.add(1);
+        }
+        displayList = displayList.filter((_, i) => picked.has(i));
+      }
+
+      list.innerHTML = displayList
+        .map((m) => {
+          const isMe = m.id === state.myId;
+          const statusDot = m.status === 'left' ? '🚪' : m.status === 'finished' ? '🏁' : '';
+          return `
+            <div class="flex items-center justify-between gap-1 px-1.5 py-0.5 rounded-lg ${isMe ? 'bg-pink-500/35 border border-pink-300/40' : 'bg-white/5'} ${m.status === 'left' ? 'opacity-55' : ''}">
+              <span class="truncate font-bold">#${m.rank} ${m.nickname}${statusDot}</span>
+              <span class="font-mono text-pink-200 shrink-0">${(m.score || 0).toLocaleString()}</span>
+            </div>
+          `;
+        })
+        .join('');
+    }
+
+    let judgeTimer = null;
+    function showJudge(text, color) {
+      const el = document.getElementById('judge-banner');
+      if (!el) return;
+      el.textContent = text;
+      el.style.color = color;
+      el.classList.remove('opacity-0', 'scale-90');
+      el.classList.add('opacity-100', 'scale-110');
+      if (judgeTimer) clearTimeout(judgeTimer);
+      judgeTimer = setTimeout(() => {
+        el.classList.remove('opacity-100', 'scale-110');
+        el.classList.add('opacity-0', 'scale-90');
+      }, 220);
+    }
+
     function triggerLane(lane) {
-      if (state.screen !== 'PLAYING' || audioEngine.isPaused || !audioEngine.isPlaying) return;
+      if (state.screen !== 'PLAYING' || audioEngine.isPaused) return;
+      const cdOverlay = document.getElementById('countdown-overlay');
+      if (cdOverlay && !cdOverlay.classList.contains('hidden')) return;
+
       state.laneFlash[lane] = 1;
       const songTime = audioEngine.getSongTimeSec() - state.offsetMs / 1000;
-      const tolBonus = state.difficulty === 'EASY' ? 0.035 : 0;
+      const tolBonus = state.difficulty === 'EASY' ? 0.04 : state.difficulty === 'NORMAL' ? 0.02 : 0;
+      const maxWindow = 0.22 + tolBonus;
 
       let best = null;
-      let bestDiff = 999;
+      let bestDiff = Infinity;
       for (const n of state.notes) {
         if (n.hit || n.missed || n.lane !== lane) continue;
-        const d = Math.abs(n.time - songTime);
-        if (d < bestDiff && d <= 0.22 + tolBonus) {
-          bestDiff = d;
+        const diff = Math.abs(n.time - songTime);
+        if (diff <= maxWindow && diff < bestDiff) {
           best = n;
+          bestDiff = diff;
         }
       }
       if (!best) return;
@@ -2552,8 +2604,10 @@
         showToast('請等待房主前往選歌');
         return;
       }
-      if (!state.ready) {
-        showToast('請先點擊「我準備好了！」再前往選歌');
+      const activeMembers = Object.values(state.members).filter((m) => m.status !== 'left');
+      const unreadyMembers = activeMembers.filter((m) => !m.ready);
+      if (unreadyMembers.length > 0) {
+        showToast(`還有 ${unreadyMembers.map((m) => m.nickname).join('、')} 尚未準備好！`);
         return;
       }
       switchScreen('SONG_SELECT');
