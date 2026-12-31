@@ -164,7 +164,17 @@
       </button>
     </div>
 
-    <!-- 歌單列表 (預設 6 首) -->
+    <!-- 曲風分類篩選列 -->
+    <div id="category-tabs" class="flex gap-1.5 overflow-x-auto no-scrollbar mb-2 pb-0.5 shrink-0">
+      <button data-cat="全部" class="cat-btn px-3 py-1 rounded-full text-[11px] font-bold bg-pink-500/80 border border-pink-300 text-white whitespace-nowrap transition">全部</button>
+      <button data-cat="抒情" class="cat-btn px-3 py-1 rounded-full text-[11px] font-bold glass-panel border border-white/15 text-purple-100 whitespace-nowrap transition">抒情</button>
+      <button data-cat="流行" class="cat-btn px-3 py-1 rounded-full text-[11px] font-bold glass-panel border border-white/15 text-purple-100 whitespace-nowrap transition">流行</button>
+      <button data-cat="動漫" class="cat-btn px-3 py-1 rounded-full text-[11px] font-bold glass-panel border border-white/15 text-purple-100 whitespace-nowrap transition">動漫</button>
+      <button data-cat="親子" class="cat-btn px-3 py-1 rounded-full text-[11px] font-bold glass-panel border border-white/15 text-purple-100 whitespace-nowrap transition">親子</button>
+      <button data-cat="挑戰" class="cat-btn px-3 py-1 rounded-full text-[11px] font-bold glass-panel border border-white/15 text-purple-100 whitespace-nowrap transition">挑戰</button>
+    </div>
+
+    <!-- 歌單列表 (預設 16 首) -->
     <div id="song-list" class="flex-1 overflow-y-auto no-scrollbar space-y-2 pr-0.5"></div>
 
     <!-- 自訂音檔與偏移微調區 -->
@@ -485,13 +495,13 @@
       {
         id: 'liangqing_custom',
         category: '抒情',
-        title: '💔 你我怎麼兩清',
-        subtitle: '預留 ./liangqing.mp3（72 BPM・深情流行慢板情歌）',
+        title: '💔 甲乙丙丁',
+        subtitle: '預留 ./jiayibingding.mp3（72 BPM・深情流行慢板情歌）',
         bpm: 72,
         durationSec: 220,
         offsetMs: 0,
         type: 'local',
-        localUrl: './liangqing.mp3',
+        localUrl: './jiayibingding.mp3',
         style: 'ballad',
         arrangement: {
           chords: [
@@ -520,8 +530,267 @@
         }
       },
       {
+        id: 'faguangdian_custom',
+        category: '流行',
+        title: '✨ 發光點',
+        subtitle: '預留 ./faguangdian.mp3（128 BPM・熱血電音流行）',
+        bpm: 128,
+        durationSec: 215,
+        offsetMs: 0,
+        type: 'local',
+        localUrl: './faguangdian.mp3',
+        style: 'dance',
+        arrangement: {
+          chords: [
+            [220.0, 261.63, 329.63], // Am
+            [174.61, 220.0, 261.63], // F
+            [261.63, 329.63, 392.0], // C
+            [196.0, 246.94, 293.66]  // G
+          ],
+          bass: [110.0, 87.31, 130.81, 98.0],
+          verse: [
+            440.0, 523.25, 659.25, 0, 587.33, 523.25, 493.88, 0,
+            440.0, 523.25, 587.33, 659.25, 523.25, 0, 0, 0,
+            440.0, 523.25, 659.25, 783.99, 659.25, 587.33, 523.25, 0,
+            587.33, 659.25, 783.99, 659.25, 587.33, 0, 0, 0
+          ],
+          preChorus: [
+            523.25, 587.33, 659.25, 783.99, 880.0, 783.99, 659.25, 0,
+            587.33, 659.25, 783.99, 880.0, 987.77, 0, 783.99, 0
+          ],
+          chorus: [
+            880.0, 0, 783.99, 659.25, 783.99, 880.0, 1046.5, 0,
+            880.0, 783.99, 659.25, 587.33, 659.25, 0, 783.99, 0,
+            1046.5, 987.77, 880.0, 783.99, 659.25, 783.99, 880.0, 783.99,
+            659.25, 587.33, 523.25, 659.25, 587.33, 0, 0, 0
+          ]
+        }
+      },
+      {
+        id: 'lianaiyugao_custom',
+        category: '流行',
+        title: '💕 戀愛預告',
+        subtitle: '預留 ./lianaiyugao.mp3（122 BPM・甜美輕快少女舞曲）',
+        bpm: 122,
+        durationSec: 205,
+        offsetMs: 0,
+        type: 'local',
+        localUrl: './lianaiyugao.mp3',
+        style: 'pop',
+        arrangement: {
+          chords: [
+            [261.63, 329.63, 392.0], // C
+            [196.0, 246.94, 293.66], // G
+            [220.0, 261.63, 329.63], // Am
+            [174.61, 220.0, 261.63]  // F
+          ],
+          bass: [130.81, 98.0, 110.0, 87.31],
+          verse: [
+            523.25, 659.25, 783.99, 0, 659.25, 523.25, 587.33, 0,
+            440.0, 523.25, 587.33, 659.25, 587.33, 0, 0, 0,
+            523.25, 587.33, 659.25, 783.99, 880.0, 783.99, 659.25, 0,
+            587.33, 659.25, 587.33, 523.25, 493.88, 0, 0, 0
+          ],
+          preChorus: [
+            698.46, 0, 698.46, 783.99, 880.0, 0, 783.99, 659.25,
+            587.33, 659.25, 783.99, 880.0, 987.77, 0, 783.99, 0
+          ],
+          chorus: [
+            1046.5, 0, 880.0, 783.99, 880.0, 1046.5, 783.99, 0,
+            698.46, 880.0, 783.99, 659.25, 587.33, 0, 659.25, 0,
+            783.99, 880.0, 1046.5, 880.0, 783.99, 659.25, 587.33, 0,
+            659.25, 783.99, 659.25, 587.33, 523.25, 0, 0, 0
+          ]
+        }
+      },
+      {
+        id: 'bubaidai_custom',
+        category: '流行',
+        title: '🔥 不敗的愛',
+        subtitle: '預留 ./bubaidai.mp3（104 BPM・都會節奏 R&B 流行）',
+        bpm: 104,
+        durationSec: 230,
+        offsetMs: 0,
+        type: 'local',
+        localUrl: './bubaidai.mp3',
+        style: 'citypop',
+        arrangement: {
+          chords: [
+            [220.0, 261.63, 329.63, 392.0], // Am7
+            [293.66, 349.23, 440.0, 523.25], // Dm7
+            [196.0, 246.94, 293.66, 349.23], // G7
+            [261.63, 329.63, 392.0, 493.88]  // Cmaj7
+          ],
+          bass: [110.0, 146.83, 98.0, 130.81],
+          verse: [
+            329.63, 0, 392.0, 440.0, 523.25, 0, 440.0, 392.0,
+            349.23, 0, 440.0, 523.25, 493.88, 0, 392.0, 0,
+            392.0, 440.0, 493.88, 0, 587.33, 523.25, 493.88, 440.0,
+            392.0, 329.63, 392.0, 493.88, 523.25, 0, 0, 0
+          ],
+          preChorus: [
+            523.25, 0, 587.33, 659.25, 587.33, 523.25, 440.0, 0,
+            493.88, 587.33, 659.25, 783.99, 659.25, 587.33, 523.25, 0
+          ],
+          chorus: [
+            659.25, 0, 783.99, 659.25, 587.33, 523.25, 440.0, 523.25,
+            587.33, 698.46, 587.33, 523.25, 493.88, 0, 587.33, 0,
+            659.25, 783.99, 880.0, 783.99, 659.25, 587.33, 523.25, 0,
+            587.33, 523.25, 493.88, 523.25, 659.25, 0, 0, 0
+          ]
+        }
+      },
+      {
+        id: 'yuantao_custom',
+        category: '抒情',
+        title: '🌌 遠方的緣分',
+        subtitle: '預留 ./yuantao.mp3（92 BPM・空靈古風抒情大曲）',
+        bpm: 92,
+        durationSec: 255,
+        offsetMs: 0,
+        type: 'local',
+        localUrl: './yuantao.mp3',
+        style: 'ballad',
+        arrangement: {
+          chords: [
+            [220.0, 261.63, 329.63, 392.0], // Am7
+            [174.61, 220.0, 261.63, 329.63], // Fmaj7
+            [261.63, 329.63, 392.0, 493.88], // Cmaj7
+            [196.0, 246.94, 293.66, 392.0]   // G
+          ],
+          bass: [110.0, 87.31, 130.81, 98.0],
+          verse: [
+            440.0, 0, 523.25, 587.33, 523.25, 0, 440.0, 392.0,
+            440.0, 0, 329.63, 392.0, 293.66, 0, 0, 0,
+            349.23, 0, 440.0, 523.25, 440.0, 0, 392.0, 329.63,
+            392.0, 0, 329.63, 293.66, 293.66, 0, 0, 0
+          ],
+          preChorus: [
+            440.0, 493.88, 523.25, 0, 587.33, 659.25, 783.99, 0,
+            659.25, 587.33, 523.25, 440.0, 392.0, 0, 440.0, 0
+          ],
+          chorus: [
+            659.25, 0, 783.99, 880.0, 783.99, 0, 659.25, 587.33,
+            659.25, 0, 523.25, 587.33, 440.0, 0, 0, 0,
+            587.33, 0, 659.25, 783.99, 659.25, 0, 523.25, 440.0,
+            523.25, 0, 493.88, 440.0, 392.0, 0, 0, 0
+          ]
+        }
+      },
+      {
+        id: 'guangmang_custom',
+        category: '挑戰',
+        title: '⚡ 自己的光芒',
+        subtitle: '預留 ./guangmang.mp3（136 BPM・熱血國風搖滾電音）',
+        bpm: 136,
+        durationSec: 235,
+        offsetMs: 0,
+        type: 'local',
+        localUrl: './guangmang.mp3',
+        style: 'edm',
+        arrangement: {
+          chords: [
+            [293.66, 369.99, 440.0], // D
+            [220.0, 277.18, 329.63], // A
+            [246.94, 293.66, 369.99], // Bm
+            [196.0, 246.94, 293.66]  // G
+          ],
+          bass: [146.83, 110.0, 123.47, 98.0],
+          verse: [
+            587.33, 659.25, 739.99, 0, 659.25, 587.33, 554.37, 0,
+            493.88, 554.37, 587.33, 659.25, 587.33, 0, 0, 0,
+            587.33, 659.25, 739.99, 880.0, 739.99, 659.25, 587.33, 0,
+            659.25, 739.99, 659.25, 587.33, 554.37, 0, 0, 0
+          ],
+          preChorus: [
+            739.99, 739.99, 880.0, 880.0, 987.77, 987.77, 1174.66, 0,
+            1046.5, 987.77, 880.0, 783.99, 880.0, 987.77, 1174.66, 0
+          ],
+          chorus: [
+            1174.66, 987.77, 880.0, 739.99, 880.0, 1174.66, 987.77, 880.0,
+            739.99, 880.0, 987.77, 880.0, 739.99, 659.25, 739.99, 0,
+            880.0, 987.77, 1174.66, 987.77, 880.0, 739.99, 659.25, 587.33,
+            659.25, 739.99, 659.25, 587.33, 587.33, 0, 0, 0
+          ]
+        }
+      },
+      {
+        id: 'zaoshanghao_custom',
+        category: '親子',
+        title: '🦸‍♂️ 早上好，小超人',
+        subtitle: '預留 ./zaoshanghao.mp3（128 BPM・元氣滿滿親子變身舞曲）',
+        bpm: 128,
+        durationSec: 156,
+        offsetMs: 0,
+        type: 'local',
+        localUrl: './zaoshanghao.mp3',
+        style: 'dance',
+        arrangement: {
+          chords: [
+            [261.63, 329.63, 392.0], // C
+            [196.0, 246.94, 293.66], // G
+            [174.61, 220.0, 261.63], // F
+            [196.0, 246.94, 293.66]  // G
+          ],
+          bass: [130.81, 98.0, 87.31, 98.0],
+          verse: [
+            523.25, 659.25, 783.99, 783.99, 880.0, 783.99, 659.25, 0,
+            698.46, 659.25, 587.33, 523.25, 587.33, 0, 0, 0,
+            523.25, 659.25, 783.99, 1046.5, 880.0, 783.99, 659.25, 587.33,
+            659.25, 587.33, 523.25, 587.33, 523.25, 0, 0, 0
+          ],
+          preChorus: [
+            698.46, 698.46, 783.99, 880.0, 880.0, 783.99, 659.25, 0,
+            587.33, 659.25, 783.99, 880.0, 987.77, 880.0, 783.99, 0
+          ],
+          chorus: [
+            1046.5, 1046.5, 880.0, 783.99, 880.0, 1046.5, 783.99, 659.25,
+            698.46, 783.99, 880.0, 783.99, 659.25, 0, 783.99, 0,
+            1046.5, 880.0, 783.99, 659.25, 783.99, 880.0, 1046.5, 880.0,
+            783.99, 659.25, 587.33, 659.25, 523.25, 0, 0, 0
+          ]
+        }
+      },
+      {
+        id: 'daozhuan_custom',
+        category: '抒情',
+        title: '🕰️ 如果時間可以倒轉',
+        subtitle: '預留 ./daozhuan.mp3（74 BPM・深情鋼琴弦樂慢板）',
+        bpm: 74,
+        durationSec: 204,
+        offsetMs: 0,
+        type: 'local',
+        localUrl: './daozhuan.mp3',
+        style: 'ballad',
+        arrangement: {
+          chords: [
+            [261.63, 329.63, 392.0, 493.88], // Cmaj7
+            [196.0, 246.94, 293.66, 392.0],  // G
+            [220.0, 261.63, 329.63, 392.0],  // Am7
+            [174.61, 220.0, 261.63, 329.63]  // Fmaj7
+          ],
+          bass: [130.81, 98.0, 110.0, 87.31],
+          verse: [
+            329.63, 0, 392.0, 440.0, 392.0, 0, 329.63, 293.66,
+            261.63, 0, 293.66, 329.63, 293.66, 0, 0, 0,
+            349.23, 0, 392.0, 440.0, 523.25, 0, 440.0, 392.0,
+            329.63, 0, 293.66, 261.63, 261.63, 0, 0, 0
+          ],
+          preChorus: [
+            440.0, 493.88, 523.25, 0, 523.25, 587.33, 659.25, 0,
+            587.33, 523.25, 493.88, 440.0, 392.0, 0, 440.0, 0
+          ],
+          chorus: [
+            523.25, 587.33, 659.25, 0, 659.25, 587.33, 523.25, 493.88,
+            440.0, 523.25, 587.33, 0, 523.25, 493.88, 392.0, 0,
+            698.46, 0, 659.25, 587.33, 523.25, 0, 440.0, 493.88,
+            523.25, 0, 493.88, 440.0, 392.0, 0, 0, 0
+          ]
+        }
+      },
+      {
         id: 'pearl_breeze',
-        category: '入門',
+        category: '流行',
         title: 'Pearl Breeze（珍珠微風）',
         subtitle: '98 BPM・清新華語流行慢拍，適合新手與親子同樂',
         bpm: 98,
@@ -593,7 +862,7 @@
       },
       {
         id: 'coral_pop',
-        category: '進階',
+        category: '流行',
         title: 'Coral Pop（珊瑚派對）',
         subtitle: '118 BPM・陽光流行舞曲，副歌推進感超強',
         bpm: 118,
@@ -665,7 +934,7 @@
       },
       {
         id: 'starlight_encore',
-        category: '大師',
+        category: '挑戰',
         title: 'Starlight Encore（星光安可）',
         subtitle: '148 BPM・高速霓虹派對燃曲，極限反應挑戰',
         bpm: 148,
@@ -1094,6 +1363,7 @@
       ready: false,
       members: {}, // id -> { id, nickname, role, ready, score, combo, maxCombo, fever, finished }
       selectedSong: BUILTIN_SONGS[0],
+      selectedCategory: '全部',
       difficulty: 'NORMAL',
       offsetMs: 0,
       tapTimes: [],
@@ -1109,6 +1379,7 @@
       laneFlash: [0, 0, 0, 0],
       particles: [],
       rafId: null,
+      countdownTimer: null,
       lastScoreSyncMs: 0
     };
 
@@ -1603,6 +1874,17 @@
 
     function switchScreen(name) {
       state.screen = name;
+      if (name !== 'PLAYING') {
+        if (state.rafId) {
+          cancelAnimationFrame(state.rafId);
+          state.rafId = null;
+        }
+        if (state.countdownTimer) {
+          clearInterval(state.countdownTimer);
+          state.countdownTimer = null;
+        }
+        document.getElementById('countdown-overlay').classList.add('hidden');
+      }
       ['screen-lobby', 'screen-songs', 'screen-game', 'screen-result'].forEach((id) => {
         document.getElementById(id).classList.add('hidden');
       });
@@ -1662,7 +1944,12 @@
       const isHost = state.role === 'HOST';
       list.innerHTML = '';
 
-      BUILTIN_SONGS.forEach((song) => {
+      const filtered =
+        state.selectedCategory === '全部'
+          ? BUILTIN_SONGS
+          : BUILTIN_SONGS.filter((s) => s.category === state.selectedCategory);
+
+      filtered.forEach((song) => {
         const active = state.selectedSong.id === song.id;
         const card = document.createElement('div');
         card.className = `w-full text-left p-3 rounded-2xl border transition cursor-pointer ${
@@ -1854,7 +2141,8 @@
       txt.textContent = c;
       audioEngine.playCountdownBeep(false);
 
-      const cd = setInterval(() => {
+      if (state.countdownTimer) clearInterval(state.countdownTimer);
+      state.countdownTimer = setInterval(() => {
         c--;
         if (c > 0) {
           txt.textContent = c;
@@ -1863,7 +2151,8 @@
           txt.textContent = 'GO!';
           audioEngine.playCountdownBeep(true);
         } else {
-          clearInterval(cd);
+          clearInterval(state.countdownTimer);
+          state.countdownTimer = null;
           overlay.classList.add('hidden');
           // 倒數結束後才正式開始播放音樂與啟動主迴圈
           audioEngine.startSong(state.selectedSong);
@@ -2357,13 +2646,38 @@
       });
     });
 
-    document.getElementById('btn-start-game').addEventListener('click', hostStartGame);
+    // 曲風分類篩選按鈕事件
+    document.querySelectorAll('.cat-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.selectedCategory = btn.dataset.cat;
+        document.querySelectorAll('.cat-btn').forEach((b) => {
+          const isActive = b.dataset.cat === state.selectedCategory;
+          b.className = isActive
+            ? 'cat-btn px-3 py-1 rounded-full text-[11px] font-bold bg-pink-500/80 border border-pink-300 text-white whitespace-nowrap transition'
+            : 'cat-btn px-3 py-1 rounded-full text-[11px] font-bold glass-panel border border-white/15 text-purple-100 whitespace-nowrap transition';
+        });
+        renderSongs();
+      });
+    });
 
-    document.getElementById('btn-pause').addEventListener('click', openGameMenu);
+    // 開跳、暫停／多人選單與繼續跳舞按鈕事件
+    document.getElementById('btn-start-game').addEventListener('click', () => {
+      if (state.role !== 'HOST') {
+        showToast('請等待房主按下開始');
+        return;
+      }
+      hostStartGame();
+    });
+
+    document.getElementById('btn-pause').addEventListener('click', () => {
+      openGameMenu();
+    });
 
     document.getElementById('btn-resume').addEventListener('click', () => {
       document.getElementById('pause-overlay').classList.add('hidden');
-      if (!isMultiplayer()) audioEngine.resume();
+      if (!isMultiplayer()) {
+        audioEngine.resume();
+      }
     });
 
     document.getElementById('btn-restart').addEventListener('click', () => {
